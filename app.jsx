@@ -1,0 +1,1259 @@
+/* Clove Mercuro SHM & Universal Dataset Analyzer — React 18 + Tailwind + Framer Motion + Apache ECharts */
+const { useState, useEffect, useMemo, useRef, useCallback } = React;
+const { motion, AnimatePresence, MotionConfig } = window.Motion;
+
+const EASE_OUT = [0.16, 1, 0.3, 1];
+const TABS = [
+  { id: "overview", label: "Overview & Digital Twin" },
+  { id: "nodes", label: "Nodes & Alarms" },
+  { id: "analytics", label: "Data & Deep-Dive" },
+  { id: "explorer", label: "Any-CSV Analyzer" },
+  { id: "report", label: "Automated Report" },
+];
+
+const CHANNELS = [
+  { key: "pga_max_axis", label: "Peak Ground Acceleration (mg)", unit: "mg" },
+  { key: "frequency_hz", label: "Modal Frequency (Hz)", unit: "Hz" },
+  { key: "displacement_mm", label: "Joint / Bearing Displacement (mm)", unit: "mm" },
+  { key: "tilt_deg", label: "Pier Tilt (deg)", unit: "°" },
+  { key: "load_kn", label: "Cable Axial Load (kN)", unit: "kN" },
+  { key: "wind_speed_ms", label: "Wind Speed (m/s)", unit: "m/s" },
+  { key: "temperature_c", label: "Temperature (°C)", unit: "°C" },
+];
+
+const EMBEDDED_NODES = [
+  { node_id: "VM-177627", channel_id: "ls-177627hw-pga-1", sensor_type: "Vibration", span: 1, pier_dist_m: 12.4, level: "Arch Crown", gateway: "Gateway-1", firmware: "3.15", status: "Critical", x_coord: 140, y_coord: 210, last_seen_offset_hrs: 192 },
+  { node_id: "VM-177628", channel_id: "ls-177628hw-pga-1", sensor_type: "Vibration", span: 1, pier_dist_m: 48.5, level: "Deck 0.50L", gateway: "Gateway-1", firmware: "3.15", status: "Critical", x_coord: 185, y_coord: 340, last_seen_offset_hrs: 192 },
+  { node_id: "VM-177541", channel_id: "ls-177541hw-pga-1", sensor_type: "Vibration", span: 2, pier_dist_m: 48.8, level: "Hanger 12", gateway: "Gateway-2", firmware: "3.15", status: "Active", x_coord: 330, y_coord: 270, last_seen_offset_hrs: 0 },
+  { node_id: "VM-177765", channel_id: "ls-177765hw-pga-1", sensor_type: "Vibration", span: 2, pier_dist_m: 72.0, level: "Hanger 18", gateway: "Gateway-2", firmware: "3.15", status: "Active", x_coord: 390, y_coord: 270, last_seen_offset_hrs: 0 },
+  { node_id: "VM-177789", channel_id: "ls-177789hw-pga-1", sensor_type: "Vibration", span: 2, pier_dist_m: 85.2, level: "Deck 0.75L", gateway: "Gateway-2", firmware: "3.15", status: "Inactive", x_coord: 430, y_coord: 340, last_seen_offset_hrs: 36 },
+  { node_id: "VM-177793", channel_id: "ls-177793hw-pga-1", sensor_type: "Vibration", span: 5, pier_dist_m: 49.0, level: "Arch Crown", gateway: "Gateway-3 (Span 10 Repeater)", firmware: "3.15", status: "Active", x_coord: 610, y_coord: 195, last_seen_offset_hrs: 0 },
+  { node_id: "VM-177607", channel_id: "ls-177607hw-pga-1", sensor_type: "Vibration", span: 14, pier_dist_m: 48.7, level: "Arch Crown", gateway: "Gateway-5 (Span 20 Main)", firmware: "3.15", status: "Active", x_coord: 1150, y_coord: 195, last_seen_offset_hrs: 0 },
+  { node_id: "DS-199115", channel_id: "ls-199115vw-disp-1", sensor_type: "Displacement", span: 2, pier_dist_m: 0.3, level: "Expansion Joint P2", gateway: "Gateway-2", firmware: "3.14", status: "Active", x_coord: 255, y_coord: 340, last_seen_offset_hrs: 0 },
+  { node_id: "DS-199210", channel_id: "ls-199210vw-disp-2", sensor_type: "Displacement", span: 20, pier_dist_m: 24.3, level: "Bearing P20", gateway: "Gateway-5 (Span 20 Main)", firmware: "3.14", status: "Active", x_coord: 1520, y_coord: 352, last_seen_offset_hrs: 0 },
+  { node_id: "TL-188201", channel_id: "ls-188201hw-tlt-1", sensor_type: "Tilt", span: 8, pier_dist_m: 0.0, level: "Pier Cap P8", gateway: "Gateway-3 (Span 10 Repeater)", firmware: "3.12", status: "Active", x_coord: 820, y_coord: 410, last_seen_offset_hrs: 0 },
+  { node_id: "TL-188209", channel_id: "ls-188209hw-tlt-1", sensor_type: "Tilt", span: 25, pier_dist_m: 97.5, level: "Pier Cap P25", gateway: "Gateway-5 (Span 20 Main)", firmware: "3.12", status: "Active", x_coord: 1790, y_coord: 410, last_seen_offset_hrs: 0 },
+  { node_id: "LC-204101", channel_id: "adc-204101-load-1", sensor_type: "Load Cell", span: 2, pier_dist_m: 32.0, level: "Hanger Cable C4", gateway: "Bridge Things IoT (4G)", firmware: "2.08", status: "Active", x_coord: 295, y_coord: 292, last_seen_offset_hrs: 0 },
+  { node_id: "LC-204108", channel_id: "adc-204108-load-2", sensor_type: "Load Cell", span: 14, pier_dist_m: 64.5, level: "Hanger Cable C16", gateway: "Bridge Things IoT (4G)", firmware: "2.08", status: "Active", x_coord: 1180, y_coord: 285, last_seen_offset_hrs: 0 },
+  { node_id: "WS-500101", channel_id: "maximet-500-env-1", sensor_type: "Weather", span: 10, pier_dist_m: 48.0, level: "Deck Weather Pole", gateway: "Gateway-3 (Span 10 Repeater)", firmware: "4.02", status: "Active", x_coord: 960, y_coord: 318, last_seen_offset_hrs: 0 },
+];
+
+const EMBEDDED_ALARMS = [
+  { alarm_id: "ALM-901", timestamp: "2026-11-25 15:00:00", node_id: "VM-177627", span: 1, severity: "CRITICAL", rule_triggered: "Heartbeat Timeout (>24h Offline)", metric_value: 192.0, threshold: 24.0, status: "Open" },
+  { alarm_id: "ALM-902", timestamp: "2026-11-25 15:00:00", node_id: "VM-177628", span: 1, severity: "CRITICAL", rule_triggered: "Heartbeat Timeout (>24h Offline)", metric_value: 192.0, threshold: 24.0, status: "Open" },
+  { alarm_id: "ALM-903", timestamp: "2026-12-02 03:00:00", node_id: "VM-177789", span: 2, severity: "INFO", rule_triggered: "Packet Latency > 12h (LoRa Retry)", metric_value: 36.0, threshold: 12.0, status: "Acknowledged" },
+  { alarm_id: "ALM-904", timestamp: "2026-12-03 10:00:00", node_id: "VM-177541", span: 2, severity: "MEDIUM", rule_triggered: "PGA Dynamic Peak > 250 mg", metric_value: 284.6, threshold: 250.0, status: "Resolved" },
+  { alarm_id: "ALM-905", timestamp: "2026-12-03 14:00:00", node_id: "VM-177607", span: 14, severity: "HIGH", rule_triggered: "Modal Frequency Drift (-2.1 Hz vs Baseline)", metric_value: 22.4, threshold: 23.5, status: "Open" },
+  { alarm_id: "ALM-906", timestamp: "2026-12-03 14:30:00", node_id: "LC-204108", span: 14, severity: "LOW", rule_triggered: "Cable Axial Load Surge > 105 kN", metric_value: 109.4, threshold: 105.0, status: "Acknowledged" },
+];
+
+/* ---------- Utilities ---------- */
+function parseCSV(text) {
+  const rows = [];
+  let row = [];
+  let val = "";
+  let inQuotes = false;
+  const s = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inQuotes) {
+      if (ch === '"' && s[i + 1] === '"') { val += '"'; i++; }
+      else if (ch === '"') inQuotes = false;
+      else val += ch;
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(val.trim()); val = "";
+    } else if (ch === "\n") {
+      row.push(val.trim());
+      if (row.some((c) => c !== "")) rows.push(row);
+      row = []; val = "";
+    } else {
+      val += ch;
+    }
+  }
+  if (val.length || row.length) {
+    row.push(val.trim());
+    if (row.some((c) => c !== "")) rows.push(row);
+  }
+  if (rows.length < 2) return [];
+  const headers = rows[0].map((h) => h.trim());
+  return rows.slice(1).map((cols) => {
+    const obj = {};
+    headers.forEach((h, idx) => {
+      const raw = cols[idx] ?? "";
+      obj[h] = raw === "" ? "" : (!Number.isNaN(Number(raw)) ? Number(raw) : raw);
+    });
+    return obj;
+  });
+}
+
+function normalizeKey(k) {
+  return String(k).toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function detectTableRole(fileName, rows) {
+  if (!rows.length) return "generic";
+  const keys = new Set(Object.keys(rows[0]).map(normalizeKey));
+  const lower = fileName.toLowerCase();
+  if (lower.includes("nodes") || (keys.has("nodeid") && keys.has("xcoord") && keys.has("ycoord"))) return "nodes";
+  if (lower.includes("alarm") || (keys.has("alarmid") && keys.has("ruletriggered"))) return "alarms";
+  if (lower.includes("telemetry") || (keys.has("timestamp") && (keys.has("pgamaxaxis") || keys.has("frequencyhz") || keys.has("loadkn")))) return "telemetry";
+  return "generic";
+}
+
+function stats(nums) {
+  if (!nums.length) return { count: 0, min: NaN, max: NaN, mean: NaN, median: NaN, std: NaN, outliers: 0 };
+  const sorted = [...nums].sort((a, b) => a - b);
+  const count = sorted.length;
+  const min = sorted[0];
+  const max = sorted[count - 1];
+  const mean = sorted.reduce((a, b) => a + b, 0) / count;
+  const median = count % 2 ? sorted[(count - 1) / 2] : (sorted[count / 2 - 1] + sorted[count / 2]) / 2;
+  const std = Math.sqrt(sorted.reduce((acc, v) => acc + (v - mean) ** 2, 0) / count);
+  const q1 = sorted[Math.floor((count - 1) * 0.25)];
+  const q3 = sorted[Math.floor((count - 1) * 0.75)];
+  const iqr = q3 - q1;
+  const outliers = sorted.filter((v) => v < q1 - 1.5 * iqr || v > q3 + 1.5 * iqr).length;
+  return { count, min, max, mean, median, std, outliers };
+}
+
+function linearRegression(points) {
+  const n = points.length;
+  if (n < 2) return { slope: 0, intercept: 0, r2: 0, r: 0 };
+  let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+  for (const p of points) {
+    sx += p.x; sy += p.y; sxx += p.x * p.x; syy += p.y * p.y; sxy += p.x * p.y;
+  }
+  const denom = n * sxx - sx * sx;
+  if (denom === 0) return { slope: 0, intercept: sy / n, r2: 0, r: 0 };
+  const slope = (n * sxy - sx * sy) / denom;
+  const intercept = (sy - slope * sx) / n;
+  const rDen = Math.sqrt((n * sxx - sx * sx) * (n * syy - sy * sy));
+  const r = rDen === 0 ? 0 : (n * sxy - sx * sy) / rDen;
+  return { slope, intercept, r2: r * r, r };
+}
+
+function profileDataset(rows) {
+  if (!rows.length) return { columns: [], profiles: [], correlations: [] };
+  const columns = Object.keys(rows[0]);
+  const profiles = columns.map((col) => {
+    const vals = rows.map((r) => r[col]).filter((v) => v !== "" && v !== null && v !== undefined);
+    const nums = vals.filter((v) => typeof v === "number" && !Number.isNaN(v));
+    const isNumeric = vals.length > 0 && nums.length / vals.length >= 0.8;
+    const isDate = !isNumeric && vals.length > 0 && vals.slice(0, 15).every((v) => {
+      const str = String(v).trim();
+      return /^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(str) && !Number.isNaN(Date.parse(str));
+    });
+    const type = isNumeric ? "numeric" : isDate ? "datetime" : "categorical";
+    const missingPct = ((rows.length - vals.length) / rows.length) * 100;
+    const unique = new Set(vals.map(String)).size;
+    if (isNumeric) return { col, type, nonNull: vals.length, missingPct, unique, ...stats(nums) };
+    const freq = new Map();
+    vals.forEach((v) => freq.set(String(v), (freq.get(String(v)) || 0) + 1));
+    let topVal = "—", topCount = 0;
+    freq.forEach((c, k) => { if (c > topCount) { topCount = c; topVal = k; } });
+    return { col, type, nonNull: vals.length, missingPct, unique, topVal, outliers: 0 };
+  });
+
+  const numCols = profiles.filter((p) => p.type === "numeric" && p.unique > 1).map((p) => p.col);
+  const correlations = [];
+  for (let i = 0; i < numCols.length; i++) {
+    for (let j = i + 1; j < numCols.length; j++) {
+      const a = numCols[i], b = numCols[j];
+      const pts = [];
+      for (const r of rows) if (typeof r[a] === "number" && typeof r[b] === "number") pts.push({ x: r[a], y: r[b] });
+      if (pts.length >= 3) {
+        const reg = linearRegression(pts);
+        correlations.push({ a, b, r: reg.r, absR: Math.abs(reg.r) });
+      }
+    }
+  }
+  correlations.sort((x, y) => y.absR - x.absR);
+  return { columns, profiles, correlations };
+}
+
+function fmt(val, digits = 2) {
+  if (val === null || val === undefined || Number.isNaN(val)) return "—";
+  return Number(val).toFixed(digits);
+}
+
+function generateFallbackTelemetry() {
+  const rows = [];
+  const end = new Date("2026-12-03T15:00:00Z").getTime();
+  for (const n of EMBEDDED_NODES) {
+    const cutoff = end - n.last_seen_offset_hrs * 3600 * 1000;
+    for (let h = 240; h >= 0; h--) {
+      const ts = end - h * 3600 * 1000;
+      if (ts > cutoff) continue;
+      const d = new Date(ts);
+      const ang = ((d.getUTCHours() - 14) / 24) * 2 * Math.PI;
+      const temp = Number((29.5 + 6.0 * Math.cos(ang)).toFixed(2));
+      const isTrain = [4, 10, 16, 22].includes(d.getUTCHours()) && h % 3 !== 0;
+      const stype = n.sensor_type;
+      rows.push({
+        timestamp: d.toISOString().slice(0, 19).replace("T", " "),
+        node_id: n.node_id,
+        span: n.span,
+        pga_max_axis: stype === "Vibration" ? Number((isTrain ? 215 + (h % 45) : 52 + (h % 14)).toFixed(2)) : "",
+        frequency_hz: stype === "Vibration" ? Number((24.8 - 0.04 * (temp - 28) + (n.span === 14 ? -2.1 : 0)).toFixed(3)) : "",
+        displacement_mm: stype === "Displacement" ? Number((14.2 + 0.45 * (temp - 28) + (isTrain ? 1.8 : 0)).toFixed(2)) : "",
+        tilt_deg: stype === "Tilt" ? Number((0.012 + 0.0015 * (temp - 28)).toFixed(4)) : "",
+        load_kn: stype === "Load Cell" ? Number((68.5 + (isTrain ? 38.0 : 0) + 0.25 * (temp - 28)).toFixed(2)) : "",
+        wind_speed_ms: stype === "Weather" ? Number((6.2 + 2.8 * Math.sin(ang)).toFixed(2)) : "",
+        temperature_c: temp,
+        train_event_flag: isTrain ? 1 : 0,
+      });
+    }
+  }
+  return rows;
+}
+
+/* ---------- Reusable UI Components ---------- */
+function Badge({ label }) {
+  const s = String(label || "").toLowerCase();
+  const cls =
+    s === "active" || s === "resolved" ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+    : s === "inactive" || s === "medium" || s === "acknowledged" || s === "warning" ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
+    : s === "critical" || s === "high" || s === "open" ? "bg-rose-500/20 text-rose-300 border-rose-500/30"
+    : s === "low" || s === "info" ? "bg-sky-500/20 text-sky-300 border-sky-500/30"
+    : "bg-slate-500/20 text-slate-300 border-slate-500/30";
+  return <span className={`inline-block rounded-full border px-2 py-0.5 text-[11px] font-semibold ${cls}`}>{label || "—"}</span>;
+}
+
+function AnimatedNumber({ value, decimals = 1 }) {
+  const [display, setDisplay] = useState(0);
+  const prevRef = useRef(0);
+
+  useEffect(() => {
+    if (Number.isNaN(value) || value === null || value === undefined) return;
+    const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReduced) {
+      setDisplay(value);
+      prevRef.current = value;
+      return;
+    }
+    const start = prevRef.current;
+    const diff = value - start;
+    const duration = 240;
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (now) => {
+      const p = Math.min(1, (now - t0) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setDisplay(start + diff * eased);
+      if (p < 1) raf = requestAnimationFrame(tick);
+      else prevRef.current = value;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+
+  if (Number.isNaN(value) || value === null || value === undefined) return <span>—</span>;
+  return <span>{Number(display).toFixed(decimals)}</span>;
+}
+
+function EChartBox({ option, height = 300 }) {
+  const ref = useRef(null);
+  const chartRef = useRef(null);
+
+  useEffect(() => {
+    if (!ref.current || !window.echarts) return;
+    const chart = window.echarts.init(ref.current, null, { renderer: "canvas" });
+    chartRef.current = chart;
+    const ro = new ResizeObserver(() => chart.resize());
+    ro.observe(ref.current);
+    return () => {
+      ro.disconnect();
+      chart.dispose();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (chartRef.current && option) {
+      chartRef.current.setOption(option, true);
+    }
+  }, [option]);
+
+  return <div ref={ref} style={{ width: "100%", height: `${height}px` }} />;
+}
+
+/* ---------- Main App ---------- */
+function App() {
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState("overview");
+  const [nodes, setNodes] = useState([]);
+  const [telemetry, setTelemetry] = useState([]);
+  const [alarms, setAlarms] = useState([]);
+  const [datasets, setDatasets] = useState({});
+  const [activeDatasetName, setActiveDatasetName] = useState("");
+  const [selectedNodeId, setSelectedNodeId] = useState(null);
+  const [selectedSpan, setSelectedSpan] = useState(null);
+  const [selectedSensorType, setSelectedSensorType] = useState("all");
+  const [drawerNode, setDrawerNode] = useState(null);
+  const [hoveredPin, setHoveredPin] = useState(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [metric, setMetric] = useState("pga_max_axis");
+  const [windowHours, setWindowHours] = useState("all");
+  const [liveStreaming, setLiveStreaming] = useState(false);
+  const [statusText, setStatusText] = useState("Loading dataset…");
+  const [projectTitle, setProjectTitle] = useState("Godavari Arch Bridge (Br. No. 248)");
+  const [apiUrl, setApiUrl] = useState("");
+  const [customX, setCustomX] = useState("");
+  const [customY, setCustomY] = useState("");
+  const [dragOver, setDragOver] = useState(false);
+
+  const registerDataset = useCallback((name, rows) => {
+    const prof = profileDataset(rows);
+    setDatasets((prev) => ({ ...prev, [name]: { rows, ...prof } }));
+    setActiveDatasetName(name);
+  }, []);
+
+  const loadDefaultDemo = useCallback(async () => {
+    setLoading(true);
+    setSelectedNodeId(null);
+    setSelectedSpan(null);
+    setSelectedSensorType("all");
+    setDrawerNode(null);
+    setProjectTitle("Godavari Arch Bridge (Br. No. 248)");
+    let nRows = EMBEDDED_NODES, tRows = [], aRows = EMBEDDED_ALARMS;
+    try {
+      const [nRes, tRes, aRes] = await Promise.all([
+        fetch("Nodes_Metadata.csv"),
+        fetch("Sensor_Telemetry.csv"),
+        fetch("Alarms_Log.csv"),
+      ]);
+      if (!nRes.ok || !tRes.ok || !aRes.ok) throw new Error("Fetch failed");
+      nRows = parseCSV(await nRes.text());
+      tRows = parseCSV(await tRes.text());
+      aRows = parseCSV(await aRes.text());
+      setStatusText("Godavari 5-Sensor BHMS Loaded");
+    } catch {
+      tRows = generateFallbackTelemetry();
+      setStatusText("Godavari 5-Sensor Demo Loaded");
+    }
+    setNodes(nRows);
+    setTelemetry(tRows);
+    setAlarms(aRows);
+    setDatasets({
+      "Nodes_Metadata.csv": { rows: nRows, ...profileDataset(nRows) },
+      "Alarms_Log.csv": { rows: aRows, ...profileDataset(aRows) },
+      "Sensor_Telemetry.csv": { rows: tRows, ...profileDataset(tRows) },
+    });
+    setActiveDatasetName("Sensor_Telemetry.csv");
+    setTimeout(() => setLoading(false), 260);
+  }, []);
+
+  useEffect(() => { loadDefaultDemo(); }, [loadDefaultDemo]);
+
+  // Live AWS/Mercuro Cloud Polling Simulation
+  useEffect(() => {
+    if (!liveStreaming) return;
+    const id = setInterval(() => {
+      const nowTs = new Date().toISOString().slice(0, 19).replace("T", " ");
+      setTelemetry((prev) => {
+        const activeNodes = nodes.filter((n) => String(n.status).toLowerCase() === "active");
+        const nextRows = activeNodes.map((n) => {
+          const temp = Number((29 + (Math.random() - 0.5) * 3).toFixed(2));
+          const st = n.sensor_type;
+          return {
+            timestamp: nowTs,
+            node_id: n.node_id,
+            span: n.span,
+            pga_max_axis: st === "Vibration" ? Number((48 + Math.random() * 24).toFixed(2)) : "",
+            frequency_hz: st === "Vibration" ? Number((24.8 - 0.04 * (temp - 28) + (Number(n.span) === 14 ? -2.1 : 0)).toFixed(3)) : "",
+            displacement_mm: st === "Displacement" ? Number((14.2 + 0.45 * (temp - 28) + (Math.random() - 0.5) * 0.4).toFixed(2)) : "",
+            tilt_deg: st === "Tilt" ? Number((0.012 + (Math.random() - 0.5) * 0.004).toFixed(4)) : "",
+            load_kn: st === "Load Cell" ? Number((68.5 + Math.random() * 6).toFixed(2)) : "",
+            wind_speed_ms: st === "Weather" ? Number((5.8 + Math.random() * 3.5).toFixed(2)) : "",
+            temperature_c: temp,
+            train_event_flag: 0,
+          };
+        });
+        return [...prev, ...nextRows];
+      });
+      setStatusText(`Live AWS/Mercuro Sync • ${nowTs.slice(11)}`);
+    }, 3000);
+    return () => clearInterval(id);
+  }, [liveStreaming, nodes]);
+
+  const handleUploadedFiles = async (fileList) => {
+    const files = [...fileList];
+    if (!files.length) return;
+    setLoading(true);
+    let loadedGeneric = false;
+    let lastName = "";
+    for (const f of files) {
+      const text = await f.text();
+      const rows = f.name.toLowerCase().endsWith(".json")
+        ? (() => { const p = JSON.parse(text); return Array.isArray(p) ? p : (p.data || p.rows || [p]); })()
+        : parseCSV(text);
+      if (!rows.length) continue;
+      registerDataset(f.name, rows);
+      lastName = f.name;
+      const role = detectTableRole(f.name, rows);
+      if (role === "nodes") setNodes(rows);
+      else if (role === "telemetry") setTelemetry(rows);
+      else if (role === "alarms") setAlarms(rows);
+      else loadedGeneric = true;
+    }
+    setStatusText(`${files.length} file(s) analyzed`);
+    if (loadedGeneric && lastName) {
+      setProjectTitle(lastName);
+      setActiveTab("explorer");
+    }
+    setTimeout(() => setLoading(false), 220);
+  };
+
+  const handleFetchApi = async () => {
+    const url = apiUrl.trim();
+    if (!url) return;
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      const rows = url.toLowerCase().endsWith(".csv") || (!text.trim().startsWith("[") && !text.trim().startsWith("{"))
+        ? parseCSV(text)
+        : (() => { const d = JSON.parse(text); return Array.isArray(d) ? d : (d.data || d.rows || [d]); })();
+      if (!rows.length) throw new Error("Empty dataset");
+      const name = url.split("/").pop() || "cloud_api.json";
+      registerDataset(name, rows);
+      const role = detectTableRole(name, rows);
+      if (role === "nodes") setNodes(rows);
+      else if (role === "telemetry") setTelemetry(rows);
+      else if (role === "alarms") setAlarms(rows);
+      else setActiveTab("explorer");
+      setStatusText(`Cloud API Loaded (${rows.length} rows)`);
+    } catch (err) {
+      setStatusText(`API Error: ${err.message}`);
+    }
+  };
+
+  /* ---------- Filtered Slices ---------- */
+  const filteredNodes = useMemo(() => nodes.filter((n) => {
+    if (selectedNodeId && n.node_id !== selectedNodeId) return false;
+    if (selectedSpan !== null && Number(n.span) !== Number(selectedSpan)) return false;
+    if (selectedSensorType !== "all" && n.sensor_type !== selectedSensorType) return false;
+    return true;
+  }), [nodes, selectedNodeId, selectedSpan, selectedSensorType]);
+
+  const filteredTelemetry = useMemo(() => {
+    const ids = new Set(filteredNodes.map((n) => n.node_id));
+    let rows = telemetry.filter((t) => !nodes.length || ids.has(t.node_id));
+    if (windowHours !== "all" && rows.length) {
+      const maxTs = rows.reduce((m, r) => Math.max(m, Date.parse(r.timestamp) || 0), 0);
+      const cutoff = maxTs - Number(windowHours) * 3600 * 1000;
+      rows = rows.filter((r) => (Date.parse(r.timestamp) || 0) >= cutoff);
+    }
+    return rows;
+  }, [telemetry, filteredNodes, nodes.length, windowHours]);
+
+  const filteredAlarms = useMemo(() => {
+    const ids = new Set(filteredNodes.map((n) => n.node_id));
+    return alarms.filter((a) => !nodes.length || ids.has(a.node_id));
+  }, [alarms, filteredNodes, nodes.length]);
+
+  const lastSeenMap = useMemo(() => {
+    const map = new Map();
+    telemetry.forEach((r) => {
+      const prev = map.get(r.node_id);
+      if (!prev || r.timestamp > prev) map.set(r.node_id, r.timestamp);
+    });
+    return map;
+  }, [telemetry]);
+
+  /* ---------- ECharts Options ---------- */
+  const trendOption = useMemo(() => {
+    const byTs = new Map();
+    filteredTelemetry.forEach((r) => {
+      const v = r[metric];
+      if (typeof v !== "number" || Number.isNaN(v)) return;
+      if (metric === "frequency_hz" && v > 100) return;
+      if (!byTs.has(r.timestamp)) byTs.set(r.timestamp, []);
+      byTs.get(r.timestamp).push(v);
+    });
+    const pts = [...byTs.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([ts, arr]) => [ts, Number((arr.reduce((x, y) => x + y, 0) / arr.length).toFixed(3))]);
+    const ch = CHANNELS.find((c) => c.key === metric) || { label: metric };
+    return {
+      backgroundColor: "transparent",
+      tooltip: { trigger: "axis", backgroundColor: "#13111a", borderColor: "#8b5cf6", textStyle: { color: "#f3f4f6" } },
+      grid: { left: 52, right: 20, top: 24, bottom: 52 },
+      xAxis: { type: "category", data: pts.map((p) => p[0]), axisLabel: { color: "#9ca3af", formatter: (v) => v.slice(5, 16) }, axisLine: { lineStyle: { color: "#322d46" } } },
+      yAxis: { type: "value", name: ch.unit || "", nameTextStyle: { color: "#9ca3af" }, splitLine: { lineStyle: { color: "rgba(255,255,255,0.06)" } }, axisLabel: { color: "#9ca3af" } },
+      dataZoom: [{ type: "inside" }, { type: "slider", height: 18, bottom: 6, borderColor: "#322d46", fillerColor: "rgba(139,92,246,0.2)" }],
+      series: [{
+        name: ch.label,
+        type: "line",
+        smooth: 0.25,
+        showSymbol: false,
+        lineStyle: { color: "#8b5cf6", width: 2 },
+        areaStyle: { color: { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: "rgba(139,92,246,0.38)" }, { offset: 1, color: "rgba(139,92,246,0.02)" }] } },
+        data: pts.map((p) => p[1]),
+      }],
+    };
+  }, [filteredTelemetry, metric]);
+
+  const scatterOption = useMemo(() => {
+    const pts = filteredTelemetry.filter((r) => typeof r.temperature_c === "number" && typeof r.frequency_hz === "number" && r.frequency_hz < 100);
+    const bySpan = new Map();
+    const regPts = [];
+    pts.forEach((r, idx) => {
+      regPts.push({ x: r.temperature_c, y: r.frequency_hz });
+      if (idx % 2 !== 0) return;
+      const sp = `Span ${r.span}`;
+      if (!bySpan.has(sp)) bySpan.set(sp, []);
+      bySpan.get(sp).push([r.temperature_c, r.frequency_hz]);
+    });
+    const reg = linearRegression(regPts);
+    const minT = regPts.length ? Math.min(...regPts.map((p) => p.x)) : 22;
+    const maxT = regPts.length ? Math.max(...regPts.map((p) => p.x)) : 37;
+    const spanColors = { "Span 1": "#ef4444", "Span 2": "#22c55e", "Span 5": "#38bdf8", "Span 14": "#f59e0b" };
+    const series = [...bySpan.entries()].map(([name, data]) => ({
+      name,
+      type: "scatter",
+      symbolSize: 6,
+      itemStyle: { color: spanColors[name] || "#8b5cf6", opacity: 0.8 },
+      data,
+    }));
+    if (regPts.length >= 2) {
+      series.push({
+        name: `Linear Fit (R²=${fmt(reg.r2, 3)})`,
+        type: "line",
+        showSymbol: false,
+        lineStyle: { color: "#f43f5e", width: 2, type: "dashed" },
+        data: [[minT, reg.slope * minT + reg.intercept], [maxT, reg.slope * maxT + reg.intercept]],
+      });
+    }
+    return {
+      backgroundColor: "transparent",
+      tooltip: { trigger: "item", backgroundColor: "#13111a", borderColor: "#8b5cf6", textStyle: { color: "#f3f4f6" } },
+      legend: { top: 0, textStyle: { color: "#cbd5e1", fontSize: 11 } },
+      grid: { left: 50, right: 18, top: 36, bottom: 38 },
+      xAxis: { type: "value", name: "Temp (°C)", nameLocation: "middle", nameGap: 24, splitLine: { lineStyle: { color: "rgba(255,255,255,0.06)" } }, axisLabel: { color: "#9ca3af" } },
+      yAxis: { type: "value", name: "Freq (Hz)", scale: true, splitLine: { lineStyle: { color: "rgba(255,255,255,0.06)" } }, axisLabel: { color: "#9ca3af" } },
+      series,
+    };
+  }, [filteredTelemetry]);
+
+  const trainOption = useMemo(() => {
+    const tel = filteredTelemetry.filter((r) => typeof r.pga_max_axis === "number");
+    const spans = [...new Set(tel.map((r) => Number(r.span)))].sort((a, b) => a - b);
+    const ambData = spans.map((sp) => Number(fmt(stats(tel.filter((r) => Number(r.span) === sp && Number(r.train_event_flag) === 0).map((r) => r.pga_max_axis)).mean, 1)) || 0);
+    const trnData = spans.map((sp) => Number(fmt(stats(tel.filter((r) => Number(r.span) === sp && Number(r.train_event_flag) === 1).map((r) => r.pga_max_axis)).mean, 1)) || 0);
+    return {
+      backgroundColor: "transparent",
+      tooltip: { trigger: "axis", backgroundColor: "#13111a", borderColor: "#8b5cf6", textStyle: { color: "#f3f4f6" } },
+      legend: { top: 0, textStyle: { color: "#cbd5e1", fontSize: 11 } },
+      grid: { left: 48, right: 18, top: 36, bottom: 32 },
+      xAxis: { type: "category", data: spans.map((s) => `Span ${s}`), axisLabel: { color: "#cbd5e1" }, axisLine: { lineStyle: { color: "#322d46" } } },
+      yAxis: { type: "value", name: "Avg PGA (mg)", splitLine: { lineStyle: { color: "rgba(255,255,255,0.06)" } }, axisLabel: { color: "#9ca3af" } },
+      series: [
+        { name: "Ambient", type: "bar", itemStyle: { color: "#64748b", borderRadius: [4, 4, 0, 0] }, data: ambData },
+        { name: "Train Event", type: "bar", itemStyle: { color: "#8b5cf6", borderRadius: [4, 4, 0, 0] }, data: trnData },
+      ],
+    };
+  }, [filteredTelemetry]);
+
+  const activeDs = datasets[activeDatasetName];
+  const numericCols = useMemo(() => (activeDs ? activeDs.profiles.filter((p) => p.type === "numeric").map((p) => p.col) : []), [activeDs]);
+  const xCol = numericCols.includes(customX) ? customX : (numericCols[0] || "");
+  const yCol = numericCols.includes(customY) ? customY : (numericCols[1] || numericCols[0] || "");
+
+  const customScatterOption = useMemo(() => {
+    if (!activeDs || !xCol || !yCol) return {};
+    const pts = activeDs.rows.filter((r) => typeof r[xCol] === "number" && typeof r[yCol] === "number").slice(0, 800).map((r) => [r[xCol], r[yCol]]);
+    return {
+      backgroundColor: "transparent",
+      tooltip: { trigger: "item", backgroundColor: "#13111a", borderColor: "#8b5cf6", textStyle: { color: "#f3f4f6" } },
+      grid: { left: 50, right: 18, top: 20, bottom: 38 },
+      xAxis: { type: "value", name: xCol, nameLocation: "middle", nameGap: 24, splitLine: { lineStyle: { color: "rgba(255,255,255,0.06)" } }, axisLabel: { color: "#9ca3af" } },
+      yAxis: { type: "value", name: yCol, scale: true, splitLine: { lineStyle: { color: "rgba(255,255,255,0.06)" } }, axisLabel: { color: "#9ca3af" } },
+      series: [{ type: "scatter", symbolSize: 6, itemStyle: { color: "#8b5cf6", opacity: 0.75 }, data: pts }],
+    };
+  }, [activeDs, xCol, yCol]);
+
+  /* ---------- KPI Values ---------- */
+  const activeCount = filteredNodes.filter((n) => String(n.status).toLowerCase() === "active").length;
+  const critCount = filteredNodes.filter((n) => String(n.status).toLowerCase() === "critical").length;
+  const openAlarms = filteredAlarms.filter((a) => String(a.status).toLowerCase() === "open").length;
+  const pgaSt = stats(filteredTelemetry.map((r) => r.pga_max_axis).filter((v) => typeof v === "number"));
+  const freqSt = stats(filteredTelemetry.filter((r) => typeof r.frequency_hz === "number" && r.frequency_hz < 100).map((r) => r.frequency_hz));
+  const tempSt = stats(filteredTelemetry.map((r) => r.temperature_c).filter((v) => typeof v === "number"));
+
+  const onSensorTypeChange = (val) => {
+    setSelectedSensorType(val);
+    if (val === "Displacement") setMetric("displacement_mm");
+    else if (val === "Tilt") setMetric("tilt_deg");
+    else if (val === "Load Cell") setMetric("load_kn");
+    else if (val === "Weather") setMetric("wind_speed_ms");
+    else if (val === "Vibration") setMetric("pga_max_axis");
+  };
+
+  const clearFilters = () => {
+    setSelectedNodeId(null);
+    setSelectedSpan(null);
+    setSelectedSensorType("all");
+  };
+
+  const downloadBlob = (filename, content, mime) => {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = filename; a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen bg-[#13111a] text-gray-100">
+        {/* Topbar */}
+        <header className="no-print sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-[#322d46] bg-[#171421]/95 px-6 py-3.5 backdrop-blur">
+          <div className="flex items-center gap-3">
+            <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-purple-800 font-bold tracking-wide text-white shadow-lg shadow-violet-900/30">
+              CM
+            </div>
+            <div>
+              <h1 className="text-lg font-semibold leading-tight">
+                Clove Mercuro <span className="text-sm font-normal text-violet-300">BHMS &amp; Analytics</span>
+              </h1>
+              <p className="text-xs text-gray-400">{projectTitle} • React + ECharts Cross-Platform Dashboard</p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#322d46] bg-[#1e1b29] px-3 py-1.5 text-xs text-gray-200">
+              <span className={`h-2.5 w-2.5 rounded-full bg-emerald-400 ${liveStreaming ? "animate-pulse" : ""}`} />
+              <span>{statusText}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLiveStreaming((v) => !v)}
+              className={`rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors duration-200 ${liveStreaming ? "border-violet-500 bg-violet-600 text-white" : "border-[#322d46] bg-[#1e1b29] text-gray-200 hover:border-violet-500"}`}
+            >
+              {liveStreaming ? "Live Monitor: ON" : "Live Monitor: OFF"}
+            </button>
+            <label className="cursor-pointer rounded-lg border border-[#322d46] bg-[#272336] px-3.5 py-2 text-xs font-semibold text-gray-100 transition-colors duration-200 hover:border-violet-500">
+              <span>+ Upload CSV / JSON</span>
+              <input type="file" accept=".csv,.json" multiple hidden onChange={(e) => handleUploadedFiles(e.target.files)} />
+            </label>
+            <button type="button" onClick={loadDefaultDemo} className="rounded-lg border border-[#322d46] px-3.5 py-2 text-xs font-semibold text-gray-300 transition-colors duration-200 hover:bg-[#272336]">
+              Reset Demo
+            </button>
+            <button
+              type="button"
+              onClick={() => { setActiveTab("report"); setTimeout(() => window.print(), 120); }}
+              className="rounded-lg bg-violet-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors duration-200 hover:bg-violet-500"
+            >
+              Export PDF Report
+            </button>
+          </div>
+        </header>
+
+        {/* Dropzone & Cloud API Bar */}
+        <section
+          onDragEnter={(e) => { e.preventDefault(); setDragOver(true); }}
+          onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+          onDragLeave={(e) => { e.preventDefault(); setDragOver(false); }}
+          onDrop={(e) => { e.preventDefault(); setDragOver(false); handleUploadedFiles(e.dataTransfer.files); }}
+          className={`no-print border-b border-dashed px-6 py-2.5 text-xs transition-colors duration-200 ${dragOver ? "border-violet-400 bg-violet-600/20" : "border-[#322d46] bg-violet-950/15"}`}
+        >
+          <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-2">
+            <div className="text-gray-300">
+              <strong className="text-violet-300">Sensors → Gateways → AWS → Mercuro:</strong> Drop any <code>.csv</code> / <code>.json</code> dataset here or fetch an AWS/Mercuro JSON endpoint:
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="url"
+                value={apiUrl}
+                onChange={(e) => setApiUrl(e.target.value)}
+                placeholder="https://api.example.com/mercuro/telemetry.json"
+                className="w-64 rounded-lg border border-[#322d46] bg-[#272336] px-2.5 py-1.5 text-xs text-gray-100 placeholder-gray-500 focus:border-violet-500 focus:outline-none"
+              />
+              <button type="button" onClick={handleFetchApi} className="rounded-lg border border-[#322d46] bg-[#272336] px-3 py-1.5 text-xs font-semibold hover:border-violet-500">
+                Fetch Cloud API
+              </button>
+              {(selectedNodeId || selectedSpan !== null || selectedSensorType !== "all") && (
+                <span className="rounded-full border border-violet-500 bg-violet-500/20 px-2.5 py-0.5 text-[11px] text-violet-200">
+                  Filtered: {[selectedNodeId, selectedSpan !== null ? `Span ${selectedSpan}` : null, selectedSensorType !== "all" ? selectedSensorType : null].filter(Boolean).join(" • ")}
+                </span>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Framer Motion Shared layoutId Tab Bar */}
+        <nav className="no-print border-b border-[#322d46] bg-[#161320] px-6 pt-2">
+          <div className="mx-auto flex max-w-[1520px] flex-wrap gap-1">
+            {TABS.map((t) => {
+              const isActive = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setActiveTab(t.id)}
+                  className={`relative px-4 py-2.5 text-sm font-semibold transition-colors duration-200 ${isActive ? "text-violet-200" : "text-gray-400 hover:text-gray-200"}`}
+                >
+                  {t.label}
+                  {isActive && (
+                    <motion.div
+                      layoutId="activeTabPill"
+                      transition={{ duration: 0.22, ease: EASE_OUT }}
+                      className="absolute bottom-0 left-0 right-0 h-0.5 bg-violet-500"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+
+        {/* Main Content */}
+        <main className="mx-auto max-w-[1520px] px-6 py-5">
+          {loading ? (
+            <div className="grid gap-4 md:grid-cols-4">
+              {[0, 1, 2, 3].map((i) => <div key={i} className="skeleton-shimmer h-28 rounded-xl border border-[#322d46]" />)}
+              <div className="skeleton-shimmer col-span-full h-72 rounded-xl border border-[#322d46]" />
+            </div>
+          ) : (
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeTab}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.2, ease: EASE_OUT }}
+                className="space-y-5"
+              >
+                {/* TAB 1: OVERVIEW & DIGITAL TWIN */}
+                {activeTab === "overview" && (
+                  <>
+                    {/* 4-Stage Pipeline Strip */}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      {[
+                        { stage: "1. Field Sensors (LoRa)", title: `${nodes.length} Multi-Type Nodes`, sub: "Vibration • Displacement • Tilt • Load Cell • Weather" },
+                        { stage: "2. Edge Gateways (4G/MQTT)", title: `${new Set(nodes.map((n) => n.gateway).filter(Boolean)).size} Gateways + Repeater`, sub: "LoRa collection & local packet buffer" },
+                        { stage: "3. AWS Cloud Platform", title: `${telemetry.length.toLocaleString()} Time-Series Rows`, sub: "Encrypted MQTT → AWS time-series DB" },
+                        { stage: "4. Mercuro 24/7 Monitor", title: `${openAlarms} Open Alerts • ${liveStreaming ? "Streaming (3s)" : "Standby"}`, sub: "Continuous 5-level alerting & reporting" },
+                      ].map((p) => (
+                        <div key={p.stage} className={`rounded-xl border bg-[#1e1b29] p-3.5 transition-colors duration-200 ${liveStreaming ? "border-violet-500/60" : "border-[#322d46]"}`}>
+                          <div className="text-[11px] font-semibold uppercase tracking-wider text-violet-300">{p.stage}</div>
+                          <div className="mt-1 text-sm font-bold text-white">{p.title}</div>
+                          <div className="mt-0.5 text-xs text-gray-400">{p.sub}</div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* KPI Cards with smooth count-up */}
+                    <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+                      <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                        <div className="text-xs uppercase tracking-wider text-gray-400">Active / Total Nodes</div>
+                        <div className="mt-1.5 text-2xl font-bold text-white"><AnimatedNumber value={activeCount} decimals={0} /> <span className="text-base font-normal text-gray-400">/ {filteredNodes.length}</span></div>
+                        <div className="mt-1 text-xs text-gray-300">{critCount} critical • {openAlarms} open alarms</div>
+                      </div>
+                      <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                        <div className="text-xs uppercase tracking-wider text-gray-400">Mean Dynamic PGA</div>
+                        <div className="mt-1.5 text-2xl font-bold text-white"><AnimatedNumber value={pgaSt.mean} decimals={1} /> <span className="text-sm font-normal text-gray-400">mg</span></div>
+                        <div className="mt-1 text-xs text-gray-300">Range: {fmt(pgaSt.min, 1)} – {fmt(pgaSt.max, 1)} mg</div>
+                      </div>
+                      <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                        <div className="text-xs uppercase tracking-wider text-gray-400">Modal Frequency (1st Mode)</div>
+                        <div className="mt-1.5 text-2xl font-bold text-white"><AnimatedNumber value={freqSt.mean} decimals={2} /> <span className="text-sm font-normal text-gray-400">Hz</span></div>
+                        <div className="mt-1 text-xs text-gray-300">Range: {fmt(freqSt.min, 2)} – {fmt(freqSt.max, 2)} Hz</div>
+                      </div>
+                      <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                        <div className="text-xs uppercase tracking-wider text-gray-400">Ambient Temperature</div>
+                        <div className="mt-1.5 text-2xl font-bold text-white"><AnimatedNumber value={tempSt.mean} decimals={1} /> <span className="text-sm font-normal text-gray-400">°C</span></div>
+                        <div className="mt-1 text-xs text-gray-300">{filteredTelemetry.length.toLocaleString()} telemetry samples</div>
+                      </div>
+                    </div>
+
+                    {/* Bridge Digital Twin */}
+                    <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <h2 className="text-base font-semibold">Bridge Digital Twin — 5-Sensor Spatial Map</h2>
+                          <p className="text-xs text-gray-400">Click any pin to open its slide-over inspector drawer &amp; filter charts</p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 text-xs">
+                          <select value={selectedSensorType} onChange={(e) => onSensorTypeChange(e.target.value)} className="rounded-lg border border-[#322d46] bg-[#272336] px-2.5 py-1.5 text-xs text-gray-100">
+                            <option value="all">All 5 Sensor Types</option>
+                            <option value="Vibration">Vibration (MEMS Accelerometer)</option>
+                            <option value="Displacement">Displacement (VW Crackmeter)</option>
+                            <option value="Tilt">Tiltmeter (Pier Cap)</option>
+                            <option value="Load Cell">Load Cell (150 kN Cable)</option>
+                            <option value="Weather">Weather Station (MaxiMet 500)</option>
+                          </select>
+                          <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Active</span>
+                          <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-amber-500" /> Inactive</span>
+                          <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-rose-500" /> Critical</span>
+                          {(selectedNodeId || selectedSpan !== null || selectedSensorType !== "all") && (
+                            <button type="button" onClick={clearFilters} className="rounded-md border border-[#322d46] px-2.5 py-1 text-xs hover:bg-[#272336]">
+                              Clear Filter
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="relative aspect-[1920/600] w-full overflow-hidden rounded-lg border border-[#322d46] bg-[#0e0c14]">
+                        <img src="godavari_bridge_bg.png" alt="Godavari Arch Bridge Elevation" className="h-full w-full object-fill" />
+                        <svg viewBox="0 0 1920 600" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+                          {nodes.map((n) => {
+                            const x = Number(n.x_coord), y = Number(n.y_coord);
+                            if (Number.isNaN(x) || Number.isNaN(y)) return null;
+                            const st = String(n.status || "").toLowerCase();
+                            const color = st === "active" ? "#22c55e" : st === "inactive" ? "#f59e0b" : "#ef4444";
+                            const isSelected = selectedNodeId === n.node_id || (selectedSpan !== null && Number(n.span) === Number(selectedSpan)) || (selectedSensorType !== "all" && n.sensor_type === selectedSensorType);
+                            const dimmed = (selectedNodeId || selectedSpan !== null || selectedSensorType !== "all") && !isSelected;
+                            const below = ["VM-177765", "DS-199115", "LC-204101", "LC-204108"].includes(n.node_id);
+                            return (
+                              <g
+                                key={n.node_id}
+                                className="sensor-pin"
+                                style={{ opacity: dimmed ? 0.28 : 1 }}
+                                onMouseEnter={() => setHoveredPin(n)}
+                                onMouseLeave={() => setHoveredPin(null)}
+                                onClick={() => { setSelectedSpan(null); setSelectedNodeId(n.node_id); setDrawerNode(n); }}
+                              >
+                                {st !== "inactive" && (
+                                  <circle cx={x} cy={y} r={isSelected ? 22 : 16} className="pulse-ring" fill={st === "critical" ? "rgba(239,68,68,0.45)" : "rgba(34,197,94,0.35)"} />
+                                )}
+                                <circle cx={x} cy={y} r={11} fill={color} stroke="#13111a" strokeWidth="3" />
+                                <text x={x} y={below ? y + 26 : y - 18} textAnchor="middle" fill="#e5e7eb" fontSize="15" fontWeight="600">{n.node_id}</text>
+                              </g>
+                            );
+                          })}
+                        </svg>
+                        {hoveredPin && (
+                          <div className="pointer-events-none absolute left-3 top-3 rounded-lg border border-violet-500 bg-[#13111a]/95 px-3 py-2 text-xs shadow-xl">
+                            <strong>{hoveredPin.node_id}</strong> ({hoveredPin.status})<br />
+                            {hoveredPin.sensor_type} • Span {hoveredPin.span} • {hoveredPin.level}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 28-Span Strip */}
+                      <div className="mt-3">
+                        <div className="mb-1.5 text-xs text-gray-400">28-Span Elevation Strip (Click span to filter):</div>
+                        <div className="grid grid-cols-14 gap-1 sm:grid-cols-28" style={{ gridTemplateColumns: "repeat(28, minmax(22px, 1fr))" }}>
+                          {Array.from({ length: 28 }, (_, i) => i + 1).map((sp) => {
+                            const spNodes = nodes.filter((n) => Number(n.span) === sp);
+                            const hasCrit = spNodes.some((n) => String(n.status).toLowerCase() === "critical");
+                            const hasInact = spNodes.some((n) => String(n.status).toLowerCase() === "inactive");
+                            const cls = hasCrit ? "border-rose-500/70 bg-rose-500/20 text-rose-200" : hasInact ? "border-amber-500/60 bg-amber-500/15 text-amber-200" : spNodes.length ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-200" : "border-[#322d46] bg-[#171421] text-gray-500";
+                            return (
+                              <button
+                                key={sp}
+                                type="button"
+                                onClick={() => { setSelectedNodeId(null); setSelectedSpan((prev) => (prev === sp ? null : sp)); }}
+                                className={`rounded border py-1 text-[11px] font-semibold transition-colors duration-150 ${cls} ${selectedSpan === sp ? "ring-2 ring-violet-500" : ""}`}
+                              >
+                                S{sp}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Recent Channel Behavior & Alarms */}
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                      <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                        <h3 className="mb-3 text-sm font-semibold">Multi-Sensor Channel Summary</h3>
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs">
+                            <thead className="border-b border-[#322d46] text-gray-400 uppercase">
+                              <tr><th className="py-2 pr-3">Channel</th><th className="py-2 pr-3">Min</th><th className="py-2 pr-3">Mean</th><th className="py-2 pr-3">Max</th><th className="py-2">Samples</th></tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#322d46]/70">
+                              {CHANNELS.map((c) => {
+                                const vals = filteredTelemetry.filter((r) => typeof r[c.key] === "number" && !(c.key === "frequency_hz" && r[c.key] > 100)).map((r) => r[c.key]);
+                                if (!vals.length) return null;
+                                const st = stats(vals);
+                                return (
+                                  <tr key={c.key} className="hover:bg-violet-500/5">
+                                    <td className="py-2 pr-3 font-medium">{c.label}</td>
+                                    <td className="py-2 pr-3">{fmt(st.min, 2)}</td>
+                                    <td className="py-2 pr-3">{fmt(st.mean, 2)}</td>
+                                    <td className="py-2 pr-3">{fmt(st.max, 2)}</td>
+                                    <td className="py-2">{st.count.toLocaleString()}</td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                        <h3 className="mb-3 text-sm font-semibold">5-Level Cloud Threshold Alarms</h3>
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs">
+                            <thead className="border-b border-[#322d46] text-gray-400 uppercase">
+                              <tr><th className="py-2 pr-3">ID</th><th className="py-2 pr-3">Severity</th><th className="py-2 pr-3">Node</th><th className="py-2 pr-3">Rule</th><th className="py-2">Status</th></tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#322d46]/70">
+                              {filteredAlarms.map((a) => (
+                                <tr key={a.alarm_id} className="hover:bg-violet-500/5">
+                                  <td className="py-2 pr-3 font-semibold">{a.alarm_id}</td>
+                                  <td className="py-2 pr-3"><Badge label={a.severity} /></td>
+                                  <td className="py-2 pr-3">{a.node_id}</td>
+                                  <td className="py-2 pr-3">{a.rule_triggered}</td>
+                                  <td className="py-2"><Badge label={a.status} /></td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {/* TAB 2: NODES & ALARMS */}
+                {activeTab === "nodes" && (
+                  <div className="space-y-5">
+                    <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <h2 className="text-base font-semibold">Node Hardware &amp; Gateway Diagnostics</h2>
+                          <p className="text-xs text-gray-400">Click any row to inspect node details in the slide-over drawer</p>
+                        </div>
+                        <input
+                          type="search"
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          placeholder="Filter by Node ID, Type, Gateway…"
+                          className="w-64 rounded-lg border border-[#322d46] bg-[#272336] px-3 py-1.5 text-xs text-gray-100 focus:border-violet-500 focus:outline-none"
+                        />
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead className="border-b border-[#322d46] text-gray-400 uppercase">
+                            <tr><th className="py-2 pr-3">Node ID</th><th className="py-2 pr-3">Sensor Type</th><th className="py-2 pr-3">Span</th><th className="py-2 pr-3">Location</th><th className="py-2 pr-3">Gateway</th><th className="py-2 pr-3">FW</th><th className="py-2 pr-3">Status</th><th className="py-2">Last Seen</th></tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#322d46]/70">
+                            {filteredNodes
+                              .filter((n) => !searchQuery || [n.node_id, n.sensor_type, n.gateway, n.level, n.status].some((v) => String(v).toLowerCase().includes(searchQuery.toLowerCase())))
+                              .map((n) => (
+                                <tr key={n.node_id} onClick={() => setDrawerNode(n)} className="cursor-pointer hover:bg-violet-500/10">
+                                  <td className="py-2.5 pr-3 font-semibold text-violet-300">{n.node_id}</td>
+                                  <td className="py-2.5 pr-3">{n.sensor_type}</td>
+                                  <td className="py-2.5 pr-3">Span {n.span}</td>
+                                  <td className="py-2.5 pr-3">{n.level}</td>
+                                  <td className="py-2.5 pr-3">{n.gateway}</td>
+                                  <td className="py-2.5 pr-3">{n.firmware}</td>
+                                  <td className="py-2.5 pr-3"><Badge label={n.status} /></td>
+                                  <td className="py-2.5">{lastSeenMap.get(n.node_id) || "—"}</td>
+                                </tr>
+                              ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                      <h2 className="mb-3 text-base font-semibold">Cloud Alarms &amp; Diagnostics Log</h2>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead className="border-b border-[#322d46] text-gray-400 uppercase">
+                            <tr><th className="py-2 pr-3">Alarm ID</th><th className="py-2 pr-3">Timestamp</th><th className="py-2 pr-3">Node</th><th className="py-2 pr-3">Span</th><th className="py-2 pr-3">Severity</th><th className="py-2 pr-3">Rule</th><th className="py-2 pr-3">Metric / Limit</th><th className="py-2">Status</th></tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#322d46]/70">
+                            {filteredAlarms.map((a) => (
+                              <tr key={a.alarm_id} className="hover:bg-violet-500/5">
+                                <td className="py-2.5 pr-3 font-semibold">{a.alarm_id}</td>
+                                <td className="py-2.5 pr-3">{a.timestamp}</td>
+                                <td className="py-2.5 pr-3">{a.node_id}</td>
+                                <td className="py-2.5 pr-3">Span {a.span}</td>
+                                <td className="py-2.5 pr-3"><Badge label={a.severity} /></td>
+                                <td className="py-2.5 pr-3">{a.rule_triggered}</td>
+                                <td className="py-2.5 pr-3">{a.metric_value} / {a.threshold}</td>
+                                <td className="py-2.5"><Badge label={a.status} /></td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 3: DATA & DEEP-DIVE (Apache ECharts) */}
+                {activeTab === "analytics" && (
+                  <div className="space-y-5">
+                    <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <h2 className="text-base font-semibold">Interactive Telemetry Time-Series (Apache ECharts)</h2>
+                          <p className="text-xs text-gray-400">Scroll/drag zoom enabled across all 5 BHMS sensor channels</p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <select value={metric} onChange={(e) => setMetric(e.target.value)} className="rounded-lg border border-[#322d46] bg-[#272336] px-2.5 py-1.5 text-xs text-gray-100">
+                            {CHANNELS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+                          </select>
+                          <select value={windowHours} onChange={(e) => setWindowHours(e.target.value)} className="rounded-lg border border-[#322d46] bg-[#272336] px-2.5 py-1.5 text-xs text-gray-100">
+                            <option value="all">Full History</option>
+                            <option value="168">Last 7 Days</option>
+                            <option value="24">Last 24 Hours</option>
+                          </select>
+                        </div>
+                      </div>
+                      <EChartBox option={trendOption} height={310} />
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                      <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                        <h2 className="mb-1 text-base font-semibold">Thermal vs. Structural Stiffness Regression</h2>
+                        <p className="mb-2 text-xs text-gray-400">Span 14 (VM-177607) drops ~2.1 Hz below the thermal regression line</p>
+                        <EChartBox option={scatterOption} height={290} />
+                      </div>
+                      <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                        <h2 className="mb-1 text-base font-semibold">Train Axle-Load Event Impact</h2>
+                        <p className="mb-2 text-xs text-gray-400">Ambient baseline vs. train-passage dynamic PGA (mg)</p>
+                        <EChartBox option={trainOption} height={290} />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 4: ANY-CSV ANALYZER */}
+                {activeTab === "explorer" && activeDs && (
+                  <div className="space-y-5">
+                    <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <h2 className="text-base font-semibold">Universal Project Dataset Profiler</h2>
+                          <p className="text-xs text-gray-400">Automatic schema inference, summary stats, IQR outliers, and correlations</p>
+                        </div>
+                        <select value={activeDatasetName} onChange={(e) => setActiveDatasetName(e.target.value)} className="rounded-lg border border-[#322d46] bg-[#272336] px-3 py-1.5 text-xs text-gray-100">
+                          {Object.keys(datasets).map((name) => <option key={name} value={name}>{name}</option>)}
+                        </select>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead className="border-b border-[#322d46] text-gray-400 uppercase">
+                            <tr><th className="py-2 pr-3">Column</th><th className="py-2 pr-3">Type</th><th className="py-2 pr-3">Non-Null</th><th className="py-2 pr-3">Missing %</th><th className="py-2 pr-3">Unique</th><th className="py-2 pr-3">Min</th><th className="py-2 pr-3">Mean / Top</th><th className="py-2 pr-3">Max</th><th className="py-2">Outliers</th></tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#322d46]/70">
+                            {activeDs.profiles.map((p) => (
+                              <tr key={p.col} className="hover:bg-violet-500/5">
+                                <td className="py-2 pr-3 font-semibold">{p.col}</td>
+                                <td className="py-2 pr-3"><Badge label={p.type} /></td>
+                                <td className="py-2 pr-3">{p.nonNull.toLocaleString()}</td>
+                                <td className="py-2 pr-3">{fmt(p.missingPct, 1)}%</td>
+                                <td className="py-2 pr-3">{p.unique.toLocaleString()}</td>
+                                <td className="py-2 pr-3">{p.type === "numeric" ? fmt(p.min, 2) : "—"}</td>
+                                <td className="py-2 pr-3">{p.type === "numeric" ? fmt(p.mean, 2) : p.topVal}</td>
+                                <td className="py-2 pr-3">{p.type === "numeric" ? fmt(p.max, 2) : "—"}</td>
+                                <td className="py-2">{p.outliers || 0}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                      <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-sm font-semibold">Custom Column Scatter (ECharts)</h3>
+                          <div className="flex gap-2">
+                            <select value={xCol} onChange={(e) => setCustomX(e.target.value)} className="rounded-lg border border-[#322d46] bg-[#272336] px-2 py-1 text-xs">
+                              {numericCols.map((c) => <option key={c} value={c}>{c}</option>)}
+                            </select>
+                            <select value={yCol} onChange={(e) => setCustomY(e.target.value)} className="rounded-lg border border-[#322d46] bg-[#272336] px-2 py-1 text-xs">
+                              {numericCols.map((c) => <option key={c} value={c}>{c}</option>)}
+                            </select>
+                          </div>
+                        </div>
+                        <EChartBox option={customScatterOption} height={270} />
+                      </div>
+                      <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                        <h3 className="mb-3 text-sm font-semibold">Top Numeric Correlations</h3>
+                        <table className="w-full text-left text-xs">
+                          <thead className="border-b border-[#322d46] text-gray-400 uppercase">
+                            <tr><th className="py-2 pr-3">Column A</th><th className="py-2 pr-3">Column B</th><th className="py-2 pr-3">Pearson r</th><th className="py-2">Strength</th></tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#322d46]/70">
+                            {activeDs.correlations.slice(0, 8).map((c) => (
+                              <tr key={`${c.a}-${c.b}`}>
+                                <td className="py-2 pr-3">{c.a}</td>
+                                <td className="py-2 pr-3">{c.b}</td>
+                                <td className="py-2 pr-3">{fmt(c.r, 3)}</td>
+                                <td className="py-2"><Badge label={c.absR > 0.7 ? "Strong" : c.absR > 0.4 ? "Moderate" : "Weak"} /></td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 5: AUTOMATED REPORT */}
+                {activeTab === "report" && (
+                  <div className="space-y-4">
+                    <div className="no-print flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h2 className="text-base font-semibold">Automated Project Analysis Report</h2>
+                        <p className="text-xs text-gray-400">Generated dynamically from all connected sensors &amp; uploaded datasets</p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => downloadBlob("clove_mercuro_report.html", `<!DOCTYPE html><html><body style="font-family:Segoe UI,sans-serif;max-width:960px;margin:24px auto;">${document.getElementById("printReportRoot").innerHTML}</body></html>`, "text/html")}
+                          className="rounded-lg border border-[#322d46] bg-[#272336] px-3 py-1.5 text-xs font-semibold hover:border-violet-500"
+                        >
+                          Download HTML Report
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!activeDs) return;
+                            const hdr = "column,type,non_null,missing_pct,unique,min,mean_or_top,max,outliers\n";
+                            const rowsCsv = activeDs.profiles.map((p) => `"${p.col}",${p.type},${p.nonNull},${fmt(p.missingPct, 2)},${p.unique},${p.type === "numeric" ? fmt(p.min, 4) : ""},${p.type === "numeric" ? fmt(p.mean, 4) : `"${p.topVal}"`},${p.type === "numeric" ? fmt(p.max, 4) : ""},${p.outliers || 0}`).join("\n");
+                            downloadBlob("dataset_summary_profile.csv", hdr + rowsCsv, "text/csv");
+                          }}
+                          className="rounded-lg border border-[#322d46] bg-[#272336] px-3 py-1.5 text-xs font-semibold hover:border-violet-500"
+                        >
+                          Export Summary CSV
+                        </button>
+                        <button type="button" onClick={() => window.print()} className="rounded-lg bg-violet-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-violet-500">
+                          Print / Save PDF
+                        </button>
+                      </div>
+                    </div>
+
+                    <article id="printReportRoot" className="print-report rounded-xl bg-white p-8 text-gray-900 shadow-xl">
+                      <div className="mb-5 flex flex-wrap justify-between border-b-2 border-purple-800 pb-4">
+                        <div>
+                          <h1 className="text-xl font-bold text-gray-900">Clove Mercuro — Automated BHMS &amp; Dataset Report</h1>
+                          <p className="text-xs text-gray-600">Project: {projectTitle} • Generated: {new Date().toLocaleString()}</p>
+                        </div>
+                        <div className="text-right text-xs text-gray-600">
+                          <div><strong>Sensors Connected:</strong> {nodes.length} (5 Types)</div>
+                          <div><strong>Telemetry Samples:</strong> {filteredTelemetry.length.toLocaleString()}</div>
+                        </div>
+                      </div>
+
+                      <h3 className="mb-2 text-sm font-bold text-gray-900">1. Key Structural &amp; Hardware Findings</h3>
+                      <div className="mb-5 rounded border-l-4 border-violet-600 bg-violet-50 p-3 text-xs text-gray-800">
+                        <div><strong>Modal Frequency Drift (Span 14):</strong> Mean frequency on Span 14 is <strong>{fmt(stats(filteredTelemetry.filter((r) => Number(r.span) === 14 && typeof r.frequency_hz === "number").map((r) => r.frequency_hz)).mean, 2)} Hz</strong> vs. <strong>{fmt(stats(filteredTelemetry.filter((r) => Number(r.span) !== 14 && typeof r.frequency_hz === "number" && r.frequency_hz < 100).map((r) => r.frequency_hz)).mean, 2)} Hz</strong> baseline.</div>
+                        <div className="mt-1"><strong>Dynamic Train Loading:</strong> Train events average <strong>{fmt(stats(filteredTelemetry.filter((r) => Number(r.train_event_flag) === 1 && typeof r.pga_max_axis === "number").map((r) => r.pga_max_axis)).mean, 1)} mg</strong> PGA vs. <strong>{fmt(stats(filteredTelemetry.filter((r) => Number(r.train_event_flag) === 0 && typeof r.pga_max_axis === "number").map((r) => r.pga_max_axis)).mean, 1)} mg</strong> ambient.</div>
+                      </div>
+
+                      <h3 className="mb-2 text-sm font-bold text-gray-900">2. Active Cloud Alarms (5-Level Hierarchy)</h3>
+                      <table className="mb-5 w-full border-collapse text-xs">
+                        <thead>
+                          <tr className="bg-gray-100"><th className="border p-1.5 text-left">ID</th><th className="border p-1.5 text-left">Node</th><th className="border p-1.5 text-left">Severity</th><th className="border p-1.5 text-left">Rule Triggered</th><th className="border p-1.5 text-left">Metric / Limit</th><th className="border p-1.5 text-left">Status</th></tr>
+                        </thead>
+                        <tbody>
+                          {filteredAlarms.map((a) => (
+                            <tr key={a.alarm_id}><td className="border p-1.5">{a.alarm_id}</td><td className="border p-1.5">{a.node_id}</td><td className="border p-1.5">{a.severity}</td><td className="border p-1.5">{a.rule_triggered}</td><td className="border p-1.5">{a.metric_value} / {a.threshold}</td><td className="border p-1.5">{a.status}</td></tr>
+                          ))}
+                        </tbody>
+                      </table>
+
+                      {activeDs && (
+                        <>
+                          <h3 className="mb-2 text-sm font-bold text-gray-900">3. Statistical Profile — {activeDatasetName}</h3>
+                          <table className="w-full border-collapse text-xs">
+                            <thead>
+                              <tr className="bg-gray-100"><th className="border p-1.5 text-left">Column</th><th className="border p-1.5 text-left">Type</th><th className="border p-1.5 text-left">Non-Null</th><th className="border p-1.5 text-left">Min</th><th className="border p-1.5 text-left">Mean / Top</th><th className="border p-1.5 text-left">Max</th><th className="border p-1.5 text-left">Outliers</th></tr>
+                            </thead>
+                            <tbody>
+                              {activeDs.profiles.map((p) => (
+                                <tr key={p.col}><td className="border p-1.5">{p.col}</td><td className="border p-1.5">{p.type}</td><td className="border p-1.5">{p.nonNull}</td><td className="border p-1.5">{p.type === "numeric" ? fmt(p.min, 2) : "—"}</td><td className="border p-1.5">{p.type === "numeric" ? fmt(p.mean, 2) : p.topVal}</td><td className="border p-1.5">{p.type === "numeric" ? fmt(p.max, 2) : "—"}</td><td className="border p-1.5">{p.outliers || 0}</td></tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </>
+                      )}
+                    </article>
+                  </div>
+                )}
+              </motion.div>
+            </AnimatePresence>
+          )}
+        </main>
+
+        {/* Framer Motion AnimatePresence Slide-Over Sensor Detail Drawer (250ms, cubic-bezier(0.16, 1, 0.3, 1)) */}
+        <AnimatePresence>
+          {drawerNode && (
+            <>
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2, ease: EASE_OUT }}
+                onClick={() => setDrawerNode(null)}
+                className="no-print fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px]"
+              />
+              <motion.aside
+                initial={{ x: "100%", opacity: 0 }}
+                animate={{ x: 0, opacity: 1 }}
+                exit={{ x: "100%", opacity: 0 }}
+                transition={{ duration: 0.25, ease: EASE_OUT }}
+                className="no-print fixed bottom-0 right-0 top-0 z-50 w-full max-w-md overflow-y-auto border-l border-[#322d46] bg-[#1a1726] p-6 shadow-2xl"
+              >
+                <div className="mb-4 flex items-start justify-between border-b border-[#322d46] pb-3">
+                  <div>
+                    <div className="text-xs font-semibold uppercase tracking-wider text-violet-300">{drawerNode.sensor_type}</div>
+                    <h2 className="text-xl font-bold text-white">{drawerNode.node_id}</h2>
+                    <p className="text-xs text-gray-400">Span {drawerNode.span} • {drawerNode.level}</p>
+                  </div>
+                  <button type="button" onClick={() => setDrawerNode(null)} className="rounded-lg border border-[#322d46] px-2.5 py-1 text-xs text-gray-300 hover:bg-[#272336]">
+                    Close
+                  </button>
+                </div>
+
+                <div className="space-y-4 text-xs">
+                  <div className="flex items-center justify-between rounded-lg border border-[#322d46] bg-[#13111a] p-3">
+                    <span className="text-gray-400">Node Status</span>
+                    <Badge label={drawerNode.status} />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="rounded-lg border border-[#322d46] bg-[#13111a] p-3"><div className="text-gray-400">Gateway</div><div className="mt-1 font-semibold">{drawerNode.gateway}</div></div>
+                    <div className="rounded-lg border border-[#322d46] bg-[#13111a] p-3"><div className="text-gray-400">Firmware</div><div className="mt-1 font-semibold">{drawerNode.firmware}</div></div>
+                    <div className="rounded-lg border border-[#322d46] bg-[#13111a] p-3"><div className="text-gray-400">Pier Distance</div><div className="mt-1 font-semibold">{drawerNode.pier_dist_m} m</div></div>
+                    <div className="rounded-lg border border-[#322d46] bg-[#13111a] p-3"><div className="text-gray-400">Last Packet</div><div className="mt-1 font-semibold">{lastSeenMap.get(drawerNode.node_id) || "—"}</div></div>
+                  </div>
+
+                  <div>
+                    <h3 className="mb-2 font-semibold text-gray-200">Node Alarms</h3>
+                    <div className="space-y-2">
+                      {alarms.filter((a) => a.node_id === drawerNode.node_id).map((a) => (
+                        <div key={a.alarm_id} className="rounded-lg border border-[#322d46] bg-[#13111a] p-2.5">
+                          <div className="flex items-center justify-between">
+                            <strong>{a.alarm_id}</strong>
+                            <Badge label={a.severity} />
+                          </div>
+                          <div className="mt-1 text-gray-300">{a.rule_triggered}</div>
+                        </div>
+                      ))}
+                      {alarms.filter((a) => a.node_id === drawerNode.node_id).length === 0 && (
+                        <div className="rounded-lg border border-[#322d46] bg-[#13111a] p-2.5 text-gray-400">No active or historical alarms for this node.</div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => { setSelectedNodeId(drawerNode.node_id); setActiveTab("analytics"); setDrawerNode(null); }}
+                      className="flex-1 rounded-lg bg-violet-600 py-2 font-semibold text-white hover:bg-violet-500"
+                    >
+                      Inspect Telemetry Charts
+                    </button>
+                  </div>
+                </div>
+              </motion.aside>
+            </>
+          )}
+        </AnimatePresence>
+      </div>
+    </MotionConfig>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
