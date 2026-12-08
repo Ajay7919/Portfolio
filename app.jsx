@@ -476,18 +476,18 @@ function App() {
     const ch = CHANNELS.find((c) => c.key === metric) || { label: metric };
     return {
       backgroundColor: "transparent",
-      tooltip: { trigger: "axis", backgroundColor: "#13111a", borderColor: "#8b5cf6", textStyle: { color: "#f3f4f6" } },
+      tooltip: { trigger: "axis", backgroundColor: "#120f0e", borderColor: "#f97316", textStyle: { color: "#f3f4f6" } },
       grid: { left: 52, right: 20, top: 24, bottom: 52 },
-      xAxis: { type: "category", data: pts.map((p) => p[0]), axisLabel: { color: "#9ca3af", formatter: (v) => v.slice(5, 16) }, axisLine: { lineStyle: { color: "#322d46" } } },
+      xAxis: { type: "category", data: pts.map((p) => p[0]), axisLabel: { color: "#9ca3af", formatter: (v) => v.slice(5, 16) }, axisLine: { lineStyle: { color: "#3d312a" } } },
       yAxis: { type: "value", name: ch.unit || "", nameTextStyle: { color: "#9ca3af" }, splitLine: { lineStyle: { color: "rgba(255,255,255,0.06)" } }, axisLabel: { color: "#9ca3af" } },
-      dataZoom: [{ type: "inside" }, { type: "slider", height: 18, bottom: 6, borderColor: "#322d46", fillerColor: "rgba(139,92,246,0.2)" }],
+      dataZoom: [{ type: "inside" }, { type: "slider", height: 18, bottom: 6, borderColor: "#3d312a", fillerColor: "rgba(249,115,22,0.2)" }],
       series: [{
         name: ch.label,
         type: "line",
         smooth: 0.25,
         showSymbol: false,
-        lineStyle: { color: "#8b5cf6", width: 2 },
-        areaStyle: { color: { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: "rgba(139,92,246,0.38)" }, { offset: 1, color: "rgba(139,92,246,0.02)" }] } },
+        lineStyle: { color: "#f97316", width: 2 },
+        areaStyle: { color: { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: "rgba(249,115,22,0.38)" }, { offset: 1, color: "rgba(249,115,22,0.02)" }] } },
         data: pts.map((p) => p[1]),
       }],
     };
@@ -512,7 +512,7 @@ function App() {
       name,
       type: "scatter",
       symbolSize: 6,
-      itemStyle: { color: spanColors[name] || "#8b5cf6", opacity: 0.8 },
+      itemStyle: { color: spanColors[name] || "#f97316", opacity: 0.8 },
       data,
     }));
     if (regPts.length >= 2) {
@@ -526,7 +526,7 @@ function App() {
     }
     return {
       backgroundColor: "transparent",
-      tooltip: { trigger: "item", backgroundColor: "#13111a", borderColor: "#8b5cf6", textStyle: { color: "#f3f4f6" } },
+      tooltip: { trigger: "item", backgroundColor: "#120f0e", borderColor: "#f97316", textStyle: { color: "#f3f4f6" } },
       legend: { top: 0, textStyle: { color: "#cbd5e1", fontSize: 11 } },
       grid: { left: 50, right: 18, top: 36, bottom: 38 },
       xAxis: { type: "value", name: "Temp (°C)", nameLocation: "middle", nameGap: 24, splitLine: { lineStyle: { color: "rgba(255,255,255,0.06)" } }, axisLabel: { color: "#9ca3af" } },
@@ -542,14 +542,14 @@ function App() {
     const trnData = spans.map((sp) => Number(fmt(stats(tel.filter((r) => Number(r.span) === sp && Number(r.train_event_flag) === 1).map((r) => r.pga_max_axis)).mean, 1)) || 0);
     return {
       backgroundColor: "transparent",
-      tooltip: { trigger: "axis", backgroundColor: "#13111a", borderColor: "#8b5cf6", textStyle: { color: "#f3f4f6" } },
+      tooltip: { trigger: "axis", backgroundColor: "#120f0e", borderColor: "#f97316", textStyle: { color: "#f3f4f6" } },
       legend: { top: 0, textStyle: { color: "#cbd5e1", fontSize: 11 } },
       grid: { left: 48, right: 18, top: 36, bottom: 32 },
-      xAxis: { type: "category", data: spans.map((s) => `Span ${s}`), axisLabel: { color: "#cbd5e1" }, axisLine: { lineStyle: { color: "#322d46" } } },
+      xAxis: { type: "category", data: spans.map((s) => `Span ${s}`), axisLabel: { color: "#cbd5e1" }, axisLine: { lineStyle: { color: "#3d312a" } } },
       yAxis: { type: "value", name: "Avg PGA (mg)", splitLine: { lineStyle: { color: "rgba(255,255,255,0.06)" } }, axisLabel: { color: "#9ca3af" } },
       series: [
         { name: "Ambient", type: "bar", itemStyle: { color: "#64748b", borderRadius: [4, 4, 0, 0] }, data: ambData },
-        { name: "Train Event", type: "bar", itemStyle: { color: "#8b5cf6", borderRadius: [4, 4, 0, 0] }, data: trnData },
+        { name: "Train Event", type: "bar", itemStyle: { color: "#f97316", borderRadius: [4, 4, 0, 0] }, data: trnData },
       ],
     };
   }, [filteredTelemetry]);
@@ -564,11 +564,11 @@ function App() {
     const pts = activeDs.rows.filter((r) => typeof r[xCol] === "number" && typeof r[yCol] === "number").slice(0, 800).map((r) => [r[xCol], r[yCol]]);
     return {
       backgroundColor: "transparent",
-      tooltip: { trigger: "item", backgroundColor: "#13111a", borderColor: "#8b5cf6", textStyle: { color: "#f3f4f6" } },
+      tooltip: { trigger: "item", backgroundColor: "#120f0e", borderColor: "#f97316", textStyle: { color: "#f3f4f6" } },
       grid: { left: 50, right: 18, top: 20, bottom: 38 },
       xAxis: { type: "value", name: xCol, nameLocation: "middle", nameGap: 24, splitLine: { lineStyle: { color: "rgba(255,255,255,0.06)" } }, axisLabel: { color: "#9ca3af" } },
       yAxis: { type: "value", name: yCol, scale: true, splitLine: { lineStyle: { color: "rgba(255,255,255,0.06)" } }, axisLabel: { color: "#9ca3af" } },
-      series: [{ type: "scatter", symbolSize: 6, itemStyle: { color: "#8b5cf6", opacity: 0.75 }, data: pts }],
+      series: [{ type: "scatter", symbolSize: 6, itemStyle: { color: "#f97316", opacity: 0.75 }, data: pts }],
     };
   }, [activeDs, xCol, yCol]);
 
@@ -605,44 +605,44 @@ function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen bg-[#13111a] text-gray-100">
+      <div className="min-h-screen bg-[#120f0e] text-gray-100">
         {/* Topbar */}
-        <header className="no-print sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-[#322d46] bg-[#171421]/95 px-6 py-3.5 backdrop-blur">
+        <header className="no-print sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-[#3d312a] bg-[#171311]/95 px-6 py-3.5 backdrop-blur">
           <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-purple-800 font-bold tracking-wide text-white shadow-lg shadow-violet-900/30">
+            <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 font-bold tracking-wide text-white shadow-lg shadow-orange-900/30">
               CM
             </div>
             <div>
               <h1 className="text-lg font-semibold leading-tight">
-                Clove Mercuro <span className="text-sm font-normal text-violet-300">BHMS &amp; Analytics</span>
+                Clove Mercuro <span className="text-sm font-normal text-orange-300">BHMS &amp; Analytics</span>
               </h1>
               <p className="text-xs text-gray-400">{projectTitle} • React + ECharts Cross-Platform Dashboard</p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#322d46] bg-[#1e1b29] px-3 py-1.5 text-xs text-gray-200">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#3d312a] bg-[#1c1715] px-3 py-1.5 text-xs text-gray-200">
               <span className={`h-2.5 w-2.5 rounded-full bg-emerald-400 ${liveStreaming ? "animate-pulse" : ""}`} />
               <span>{statusText}</span>
             </div>
             <button
               type="button"
               onClick={() => setLiveStreaming((v) => !v)}
-              className={`rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors duration-200 ${liveStreaming ? "border-violet-500 bg-violet-600 text-white" : "border-[#322d46] bg-[#1e1b29] text-gray-200 hover:border-violet-500"}`}
+              className={`rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors duration-200 ${liveStreaming ? "border-orange-500 bg-orange-600 text-white" : "border-[#3d312a] bg-[#1c1715] text-gray-200 hover:border-orange-500"}`}
             >
               {liveStreaming ? "Live Monitor: ON" : "Live Monitor: OFF"}
             </button>
-            <label className="cursor-pointer rounded-lg border border-[#322d46] bg-[#272336] px-3.5 py-2 text-xs font-semibold text-gray-100 transition-colors duration-200 hover:border-violet-500">
+            <label className="cursor-pointer rounded-lg border border-[#3d312a] bg-[#28211d] px-3.5 py-2 text-xs font-semibold text-gray-100 transition-colors duration-200 hover:border-orange-500">
               <span>+ Upload CSV / JSON</span>
               <input type="file" accept=".csv,.json" multiple hidden onChange={(e) => handleUploadedFiles(e.target.files)} />
             </label>
-            <button type="button" onClick={loadDefaultDemo} className="rounded-lg border border-[#322d46] px-3.5 py-2 text-xs font-semibold text-gray-300 transition-colors duration-200 hover:bg-[#272336]">
+            <button type="button" onClick={loadDefaultDemo} className="rounded-lg border border-[#3d312a] px-3.5 py-2 text-xs font-semibold text-gray-300 transition-colors duration-200 hover:bg-[#28211d]">
               Reset Demo
             </button>
             <button
               type="button"
               onClick={() => { setActiveTab("report"); setTimeout(() => window.print(), 120); }}
-              className="rounded-lg bg-violet-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors duration-200 hover:bg-violet-500"
+              className="rounded-lg bg-orange-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors duration-200 hover:bg-orange-500"
             >
               Export PDF Report
             </button>
@@ -655,11 +655,11 @@ function App() {
           onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
           onDragLeave={(e) => { e.preventDefault(); setDragOver(false); }}
           onDrop={(e) => { e.preventDefault(); setDragOver(false); handleUploadedFiles(e.dataTransfer.files); }}
-          className={`no-print border-b border-dashed px-6 py-2.5 text-xs transition-colors duration-200 ${dragOver ? "border-violet-400 bg-violet-600/20" : "border-[#322d46] bg-violet-950/15"}`}
+          className={`no-print border-b border-dashed px-6 py-2.5 text-xs transition-colors duration-200 ${dragOver ? "border-orange-400 bg-orange-600/20" : "border-[#3d312a] bg-orange-950/15"}`}
         >
           <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-2">
             <div className="text-gray-300">
-              <strong className="text-violet-300">Sensors → Gateways → AWS → Mercuro:</strong> Drop any <code>.csv</code> / <code>.json</code> dataset here or fetch an AWS/Mercuro JSON endpoint:
+              <strong className="text-orange-300">Sensors → Gateways → AWS → Mercuro:</strong> Drop any <code>.csv</code> / <code>.json</code> dataset here or fetch an AWS/Mercuro JSON endpoint:
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <input
@@ -667,13 +667,13 @@ function App() {
                 value={apiUrl}
                 onChange={(e) => setApiUrl(e.target.value)}
                 placeholder="https://api.example.com/mercuro/telemetry.json"
-                className="w-64 rounded-lg border border-[#322d46] bg-[#272336] px-2.5 py-1.5 text-xs text-gray-100 placeholder-gray-500 focus:border-violet-500 focus:outline-none"
+                className="w-64 rounded-lg border border-[#3d312a] bg-[#28211d] px-2.5 py-1.5 text-xs text-gray-100 placeholder-gray-500 focus:border-orange-500 focus:outline-none"
               />
-              <button type="button" onClick={handleFetchApi} className="rounded-lg border border-[#322d46] bg-[#272336] px-3 py-1.5 text-xs font-semibold hover:border-violet-500">
+              <button type="button" onClick={handleFetchApi} className="rounded-lg border border-[#3d312a] bg-[#28211d] px-3 py-1.5 text-xs font-semibold hover:border-orange-500">
                 Fetch Cloud API
               </button>
               {(selectedNodeId || selectedSpan !== null || selectedSensorType !== "all") && (
-                <span className="rounded-full border border-violet-500 bg-violet-500/20 px-2.5 py-0.5 text-[11px] text-violet-200">
+                <span className="rounded-full border border-orange-500 bg-orange-500/20 px-2.5 py-0.5 text-[11px] text-orange-200">
                   Filtered: {[selectedNodeId, selectedSpan !== null ? `Span ${selectedSpan}` : null, selectedSensorType !== "all" ? selectedSensorType : null].filter(Boolean).join(" • ")}
                 </span>
               )}
@@ -682,7 +682,7 @@ function App() {
         </section>
 
         {/* Framer Motion Shared layoutId Tab Bar */}
-        <nav className="no-print border-b border-[#322d46] bg-[#161320] px-6 pt-2">
+        <nav className="no-print border-b border-[#3d312a] bg-[#161210] px-6 pt-2">
           <div className="mx-auto flex max-w-[1520px] flex-wrap gap-1">
             {TABS.map((t) => {
               const isActive = activeTab === t.id;
@@ -691,14 +691,14 @@ function App() {
                   key={t.id}
                   type="button"
                   onClick={() => setActiveTab(t.id)}
-                  className={`relative px-4 py-2.5 text-sm font-semibold transition-colors duration-200 ${isActive ? "text-violet-200" : "text-gray-400 hover:text-gray-200"}`}
+                  className={`relative px-4 py-2.5 text-sm font-semibold transition-colors duration-200 ${isActive ? "text-orange-200" : "text-gray-400 hover:text-gray-200"}`}
                 >
                   {t.label}
                   {isActive && (
                     <motion.div
                       layoutId="activeTabPill"
                       transition={{ duration: 0.22, ease: EASE_OUT }}
-                      className="absolute bottom-0 left-0 right-0 h-0.5 bg-violet-500"
+                      className="absolute bottom-0 left-0 right-0 h-0.5 bg-orange-500"
                     />
                   )}
                 </button>
@@ -711,8 +711,8 @@ function App() {
         <main className="mx-auto max-w-[1520px] px-6 py-5">
           {loading ? (
             <div className="grid gap-4 md:grid-cols-4">
-              {[0, 1, 2, 3].map((i) => <div key={i} className="skeleton-shimmer h-28 rounded-xl border border-[#322d46]" />)}
-              <div className="skeleton-shimmer col-span-full h-72 rounded-xl border border-[#322d46]" />
+              {[0, 1, 2, 3].map((i) => <div key={i} className="skeleton-shimmer h-28 rounded-xl border border-[#3d312a]" />)}
+              <div className="skeleton-shimmer col-span-full h-72 rounded-xl border border-[#3d312a]" />
             </div>
           ) : (
             <AnimatePresence mode="wait">
@@ -735,8 +735,8 @@ function App() {
                         { stage: "3. AWS Cloud Platform", title: `${telemetry.length.toLocaleString()} Time-Series Rows`, sub: "Encrypted MQTT → AWS time-series DB" },
                         { stage: "4. Mercuro 24/7 Monitor", title: `${openAlarms} Open Alerts • ${liveStreaming ? "Streaming (3s)" : "Standby"}`, sub: "Continuous 5-level alerting & reporting" },
                       ].map((p) => (
-                        <div key={p.stage} className={`rounded-xl border bg-[#1e1b29] p-3.5 transition-colors duration-200 ${liveStreaming ? "border-violet-500/60" : "border-[#322d46]"}`}>
-                          <div className="text-[11px] font-semibold uppercase tracking-wider text-violet-300">{p.stage}</div>
+                        <div key={p.stage} className={`rounded-xl border bg-[#1c1715] p-3.5 transition-colors duration-200 ${liveStreaming ? "border-orange-500/60" : "border-[#3d312a]"}`}>
+                          <div className="text-[11px] font-semibold uppercase tracking-wider text-orange-300">{p.stage}</div>
                           <div className="mt-1 text-sm font-bold text-white">{p.title}</div>
                           <div className="mt-0.5 text-xs text-gray-400">{p.sub}</div>
                         </div>
@@ -745,22 +745,22 @@ function App() {
 
                     {/* KPI Cards with smooth count-up */}
                     <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-                      <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                      <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
                         <div className="text-xs uppercase tracking-wider text-gray-400">Active / Total Nodes</div>
                         <div className="mt-1.5 text-2xl font-bold text-white"><AnimatedNumber value={activeCount} decimals={0} /> <span className="text-base font-normal text-gray-400">/ {filteredNodes.length}</span></div>
                         <div className="mt-1 text-xs text-gray-300">{critCount} critical • {openAlarms} open alarms</div>
                       </div>
-                      <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                      <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
                         <div className="text-xs uppercase tracking-wider text-gray-400">Mean Dynamic PGA</div>
                         <div className="mt-1.5 text-2xl font-bold text-white"><AnimatedNumber value={pgaSt.mean} decimals={1} /> <span className="text-sm font-normal text-gray-400">mg</span></div>
                         <div className="mt-1 text-xs text-gray-300">Range: {fmt(pgaSt.min, 1)} – {fmt(pgaSt.max, 1)} mg</div>
                       </div>
-                      <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                      <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
                         <div className="text-xs uppercase tracking-wider text-gray-400">Modal Frequency (1st Mode)</div>
                         <div className="mt-1.5 text-2xl font-bold text-white"><AnimatedNumber value={freqSt.mean} decimals={2} /> <span className="text-sm font-normal text-gray-400">Hz</span></div>
                         <div className="mt-1 text-xs text-gray-300">Range: {fmt(freqSt.min, 2)} – {fmt(freqSt.max, 2)} Hz</div>
                       </div>
-                      <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                      <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
                         <div className="text-xs uppercase tracking-wider text-gray-400">Ambient Temperature</div>
                         <div className="mt-1.5 text-2xl font-bold text-white"><AnimatedNumber value={tempSt.mean} decimals={1} /> <span className="text-sm font-normal text-gray-400">°C</span></div>
                         <div className="mt-1 text-xs text-gray-300">{filteredTelemetry.length.toLocaleString()} telemetry samples</div>
@@ -768,14 +768,14 @@ function App() {
                     </div>
 
                     {/* Bridge Digital Twin */}
-                    <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                    <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
                       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                         <div>
                           <h2 className="text-base font-semibold">Bridge Digital Twin — 5-Sensor Spatial Map</h2>
                           <p className="text-xs text-gray-400">Click any pin to open its slide-over inspector drawer &amp; filter charts</p>
                         </div>
                         <div className="flex flex-wrap items-center gap-3 text-xs">
-                          <select value={selectedSensorType} onChange={(e) => onSensorTypeChange(e.target.value)} className="rounded-lg border border-[#322d46] bg-[#272336] px-2.5 py-1.5 text-xs text-gray-100">
+                          <select value={selectedSensorType} onChange={(e) => onSensorTypeChange(e.target.value)} className="rounded-lg border border-[#3d312a] bg-[#28211d] px-2.5 py-1.5 text-xs text-gray-100">
                             <option value="all">All 5 Sensor Types</option>
                             <option value="Vibration">Vibration (MEMS Accelerometer)</option>
                             <option value="Displacement">Displacement (VW Crackmeter)</option>
@@ -787,15 +787,15 @@ function App() {
                           <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-amber-500" /> Inactive</span>
                           <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-rose-500" /> Critical</span>
                           {(selectedNodeId || selectedSpan !== null || selectedSensorType !== "all") && (
-                            <button type="button" onClick={clearFilters} className="rounded-md border border-[#322d46] px-2.5 py-1 text-xs hover:bg-[#272336]">
+                            <button type="button" onClick={clearFilters} className="rounded-md border border-[#3d312a] px-2.5 py-1 text-xs hover:bg-[#28211d]">
                               Clear Filter
                             </button>
                           )}
                         </div>
                       </div>
 
-                      <div className="relative aspect-[1920/600] w-full overflow-hidden rounded-lg border border-[#322d46] bg-[#0e0c14]">
-                        <img src="godavari_bridge_bg.png" alt="Godavari Arch Bridge Elevation" className="h-full w-full object-fill" />
+                      <div className="relative aspect-[1920/600] w-full overflow-hidden rounded-lg border border-[#3d312a] bg-[#0e0c14]">
+                        <img src="godavari_bridge_bg.png?v=2" alt="Godavari Arch Bridge Elevation" className="h-full w-full object-fill" />
                         <svg viewBox="0 0 1920 600" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
                           {nodes.map((n) => {
                             const x = Number(n.x_coord), y = Number(n.y_coord);
@@ -817,14 +817,14 @@ function App() {
                                 {st !== "inactive" && (
                                   <circle cx={x} cy={y} r={isSelected ? 22 : 16} className="pulse-ring" fill={st === "critical" ? "rgba(239,68,68,0.45)" : "rgba(34,197,94,0.35)"} />
                                 )}
-                                <circle cx={x} cy={y} r={11} fill={color} stroke="#13111a" strokeWidth="3" />
+                                <circle cx={x} cy={y} r={11} fill={color} stroke="#120f0e" strokeWidth="3" />
                                 <text x={x} y={below ? y + 26 : y - 18} textAnchor="middle" fill="#e5e7eb" fontSize="15" fontWeight="600">{n.node_id}</text>
                               </g>
                             );
                           })}
                         </svg>
                         {hoveredPin && (
-                          <div className="pointer-events-none absolute left-3 top-3 rounded-lg border border-violet-500 bg-[#13111a]/95 px-3 py-2 text-xs shadow-xl">
+                          <div className="pointer-events-none absolute left-3 top-3 rounded-lg border border-orange-500 bg-[#120f0e]/95 px-3 py-2 text-xs shadow-xl">
                             <strong>{hoveredPin.node_id}</strong> ({hoveredPin.status})<br />
                             {hoveredPin.sensor_type} • Span {hoveredPin.span} • {hoveredPin.level}
                           </div>
@@ -839,13 +839,13 @@ function App() {
                             const spNodes = nodes.filter((n) => Number(n.span) === sp);
                             const hasCrit = spNodes.some((n) => String(n.status).toLowerCase() === "critical");
                             const hasInact = spNodes.some((n) => String(n.status).toLowerCase() === "inactive");
-                            const cls = hasCrit ? "border-rose-500/70 bg-rose-500/20 text-rose-200" : hasInact ? "border-amber-500/60 bg-amber-500/15 text-amber-200" : spNodes.length ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-200" : "border-[#322d46] bg-[#171421] text-gray-500";
+                            const cls = hasCrit ? "border-rose-500/70 bg-rose-500/20 text-rose-200" : hasInact ? "border-amber-500/60 bg-amber-500/15 text-amber-200" : spNodes.length ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-200" : "border-[#3d312a] bg-[#171311] text-gray-500";
                             return (
                               <button
                                 key={sp}
                                 type="button"
                                 onClick={() => { setSelectedNodeId(null); setSelectedSpan((prev) => (prev === sp ? null : sp)); }}
-                                className={`rounded border py-1 text-[11px] font-semibold transition-colors duration-150 ${cls} ${selectedSpan === sp ? "ring-2 ring-violet-500" : ""}`}
+                                className={`rounded border py-1 text-[11px] font-semibold transition-colors duration-150 ${cls} ${selectedSpan === sp ? "ring-2 ring-orange-500" : ""}`}
                               >
                                 S{sp}
                               </button>
@@ -857,20 +857,20 @@ function App() {
 
                     {/* Recent Channel Behavior & Alarms */}
                     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                      <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                      <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
                         <h3 className="mb-3 text-sm font-semibold">Multi-Sensor Channel Summary</h3>
                         <div className="overflow-x-auto">
                           <table className="w-full text-left text-xs">
-                            <thead className="border-b border-[#322d46] text-gray-400 uppercase">
+                            <thead className="border-b border-[#3d312a] text-gray-400 uppercase">
                               <tr><th className="py-2 pr-3">Channel</th><th className="py-2 pr-3">Min</th><th className="py-2 pr-3">Mean</th><th className="py-2 pr-3">Max</th><th className="py-2">Samples</th></tr>
                             </thead>
-                            <tbody className="divide-y divide-[#322d46]/70">
+                            <tbody className="divide-y divide-[#3d312a]/70">
                               {CHANNELS.map((c) => {
                                 const vals = filteredTelemetry.filter((r) => typeof r[c.key] === "number" && !(c.key === "frequency_hz" && r[c.key] > 100)).map((r) => r[c.key]);
                                 if (!vals.length) return null;
                                 const st = stats(vals);
                                 return (
-                                  <tr key={c.key} className="hover:bg-violet-500/5">
+                                  <tr key={c.key} className="hover:bg-orange-500/5">
                                     <td className="py-2 pr-3 font-medium">{c.label}</td>
                                     <td className="py-2 pr-3">{fmt(st.min, 2)}</td>
                                     <td className="py-2 pr-3">{fmt(st.mean, 2)}</td>
@@ -884,16 +884,16 @@ function App() {
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                      <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
                         <h3 className="mb-3 text-sm font-semibold">5-Level Cloud Threshold Alarms</h3>
                         <div className="overflow-x-auto">
                           <table className="w-full text-left text-xs">
-                            <thead className="border-b border-[#322d46] text-gray-400 uppercase">
+                            <thead className="border-b border-[#3d312a] text-gray-400 uppercase">
                               <tr><th className="py-2 pr-3">ID</th><th className="py-2 pr-3">Severity</th><th className="py-2 pr-3">Node</th><th className="py-2 pr-3">Rule</th><th className="py-2">Status</th></tr>
                             </thead>
-                            <tbody className="divide-y divide-[#322d46]/70">
+                            <tbody className="divide-y divide-[#3d312a]/70">
                               {filteredAlarms.map((a) => (
-                                <tr key={a.alarm_id} className="hover:bg-violet-500/5">
+                                <tr key={a.alarm_id} className="hover:bg-orange-500/5">
                                   <td className="py-2 pr-3 font-semibold">{a.alarm_id}</td>
                                   <td className="py-2 pr-3"><Badge label={a.severity} /></td>
                                   <td className="py-2 pr-3">{a.node_id}</td>
@@ -912,7 +912,7 @@ function App() {
                 {/* TAB 2: NODES & ALARMS */}
                 {activeTab === "nodes" && (
                   <div className="space-y-5">
-                    <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                    <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
                       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                         <div>
                           <h2 className="text-base font-semibold">Node Hardware &amp; Gateway Diagnostics</h2>
@@ -923,20 +923,20 @@ function App() {
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
                           placeholder="Filter by Node ID, Type, Gateway…"
-                          className="w-64 rounded-lg border border-[#322d46] bg-[#272336] px-3 py-1.5 text-xs text-gray-100 focus:border-violet-500 focus:outline-none"
+                          className="w-64 rounded-lg border border-[#3d312a] bg-[#28211d] px-3 py-1.5 text-xs text-gray-100 focus:border-orange-500 focus:outline-none"
                         />
                       </div>
                       <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs">
-                          <thead className="border-b border-[#322d46] text-gray-400 uppercase">
+                          <thead className="border-b border-[#3d312a] text-gray-400 uppercase">
                             <tr><th className="py-2 pr-3">Node ID</th><th className="py-2 pr-3">Sensor Type</th><th className="py-2 pr-3">Span</th><th className="py-2 pr-3">Location</th><th className="py-2 pr-3">Gateway</th><th className="py-2 pr-3">FW</th><th className="py-2 pr-3">Status</th><th className="py-2">Last Seen</th></tr>
                           </thead>
-                          <tbody className="divide-y divide-[#322d46]/70">
+                          <tbody className="divide-y divide-[#3d312a]/70">
                             {filteredNodes
                               .filter((n) => !searchQuery || [n.node_id, n.sensor_type, n.gateway, n.level, n.status].some((v) => String(v).toLowerCase().includes(searchQuery.toLowerCase())))
                               .map((n) => (
-                                <tr key={n.node_id} onClick={() => setDrawerNode(n)} className="cursor-pointer hover:bg-violet-500/10">
-                                  <td className="py-2.5 pr-3 font-semibold text-violet-300">{n.node_id}</td>
+                                <tr key={n.node_id} onClick={() => setDrawerNode(n)} className="cursor-pointer hover:bg-orange-500/10">
+                                  <td className="py-2.5 pr-3 font-semibold text-orange-300">{n.node_id}</td>
                                   <td className="py-2.5 pr-3">{n.sensor_type}</td>
                                   <td className="py-2.5 pr-3">Span {n.span}</td>
                                   <td className="py-2.5 pr-3">{n.level}</td>
@@ -951,16 +951,16 @@ function App() {
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                    <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
                       <h2 className="mb-3 text-base font-semibold">Cloud Alarms &amp; Diagnostics Log</h2>
                       <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs">
-                          <thead className="border-b border-[#322d46] text-gray-400 uppercase">
+                          <thead className="border-b border-[#3d312a] text-gray-400 uppercase">
                             <tr><th className="py-2 pr-3">Alarm ID</th><th className="py-2 pr-3">Timestamp</th><th className="py-2 pr-3">Node</th><th className="py-2 pr-3">Span</th><th className="py-2 pr-3">Severity</th><th className="py-2 pr-3">Rule</th><th className="py-2 pr-3">Metric / Limit</th><th className="py-2">Status</th></tr>
                           </thead>
-                          <tbody className="divide-y divide-[#322d46]/70">
+                          <tbody className="divide-y divide-[#3d312a]/70">
                             {filteredAlarms.map((a) => (
-                              <tr key={a.alarm_id} className="hover:bg-violet-500/5">
+                              <tr key={a.alarm_id} className="hover:bg-orange-500/5">
                                 <td className="py-2.5 pr-3 font-semibold">{a.alarm_id}</td>
                                 <td className="py-2.5 pr-3">{a.timestamp}</td>
                                 <td className="py-2.5 pr-3">{a.node_id}</td>
@@ -981,17 +981,17 @@ function App() {
                 {/* TAB 3: DATA & DEEP-DIVE (Apache ECharts) */}
                 {activeTab === "analytics" && (
                   <div className="space-y-5">
-                    <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                    <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
                       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                         <div>
                           <h2 className="text-base font-semibold">Interactive Telemetry Time-Series (Apache ECharts)</h2>
                           <p className="text-xs text-gray-400">Scroll/drag zoom enabled across all 5 BHMS sensor channels</p>
                         </div>
                         <div className="flex flex-wrap gap-2">
-                          <select value={metric} onChange={(e) => setMetric(e.target.value)} className="rounded-lg border border-[#322d46] bg-[#272336] px-2.5 py-1.5 text-xs text-gray-100">
+                          <select value={metric} onChange={(e) => setMetric(e.target.value)} className="rounded-lg border border-[#3d312a] bg-[#28211d] px-2.5 py-1.5 text-xs text-gray-100">
                             {CHANNELS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
                           </select>
-                          <select value={windowHours} onChange={(e) => setWindowHours(e.target.value)} className="rounded-lg border border-[#322d46] bg-[#272336] px-2.5 py-1.5 text-xs text-gray-100">
+                          <select value={windowHours} onChange={(e) => setWindowHours(e.target.value)} className="rounded-lg border border-[#3d312a] bg-[#28211d] px-2.5 py-1.5 text-xs text-gray-100">
                             <option value="all">Full History</option>
                             <option value="168">Last 7 Days</option>
                             <option value="24">Last 24 Hours</option>
@@ -1002,12 +1002,12 @@ function App() {
                     </div>
 
                     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                      <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                      <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
                         <h2 className="mb-1 text-base font-semibold">Thermal vs. Structural Stiffness Regression</h2>
                         <p className="mb-2 text-xs text-gray-400">Span 14 (VM-177607) drops ~2.1 Hz below the thermal regression line</p>
                         <EChartBox option={scatterOption} height={290} />
                       </div>
-                      <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                      <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
                         <h2 className="mb-1 text-base font-semibold">Train Axle-Load Event Impact</h2>
                         <p className="mb-2 text-xs text-gray-400">Ambient baseline vs. train-passage dynamic PGA (mg)</p>
                         <EChartBox option={trainOption} height={290} />
@@ -1019,24 +1019,24 @@ function App() {
                 {/* TAB 4: ANY-CSV ANALYZER */}
                 {activeTab === "explorer" && activeDs && (
                   <div className="space-y-5">
-                    <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                    <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
                       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                         <div>
                           <h2 className="text-base font-semibold">Universal Project Dataset Profiler</h2>
                           <p className="text-xs text-gray-400">Automatic schema inference, summary stats, IQR outliers, and correlations</p>
                         </div>
-                        <select value={activeDatasetName} onChange={(e) => setActiveDatasetName(e.target.value)} className="rounded-lg border border-[#322d46] bg-[#272336] px-3 py-1.5 text-xs text-gray-100">
+                        <select value={activeDatasetName} onChange={(e) => setActiveDatasetName(e.target.value)} className="rounded-lg border border-[#3d312a] bg-[#28211d] px-3 py-1.5 text-xs text-gray-100">
                           {Object.keys(datasets).map((name) => <option key={name} value={name}>{name}</option>)}
                         </select>
                       </div>
                       <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs">
-                          <thead className="border-b border-[#322d46] text-gray-400 uppercase">
+                          <thead className="border-b border-[#3d312a] text-gray-400 uppercase">
                             <tr><th className="py-2 pr-3">Column</th><th className="py-2 pr-3">Type</th><th className="py-2 pr-3">Non-Null</th><th className="py-2 pr-3">Missing %</th><th className="py-2 pr-3">Unique</th><th className="py-2 pr-3">Min</th><th className="py-2 pr-3">Mean / Top</th><th className="py-2 pr-3">Max</th><th className="py-2">Outliers</th></tr>
                           </thead>
-                          <tbody className="divide-y divide-[#322d46]/70">
+                          <tbody className="divide-y divide-[#3d312a]/70">
                             {activeDs.profiles.map((p) => (
-                              <tr key={p.col} className="hover:bg-violet-500/5">
+                              <tr key={p.col} className="hover:bg-orange-500/5">
                                 <td className="py-2 pr-3 font-semibold">{p.col}</td>
                                 <td className="py-2 pr-3"><Badge label={p.type} /></td>
                                 <td className="py-2 pr-3">{p.nonNull.toLocaleString()}</td>
@@ -1054,27 +1054,27 @@ function App() {
                     </div>
 
                     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                      <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                      <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
                         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                           <h3 className="text-sm font-semibold">Custom Column Scatter (ECharts)</h3>
                           <div className="flex gap-2">
-                            <select value={xCol} onChange={(e) => setCustomX(e.target.value)} className="rounded-lg border border-[#322d46] bg-[#272336] px-2 py-1 text-xs">
+                            <select value={xCol} onChange={(e) => setCustomX(e.target.value)} className="rounded-lg border border-[#3d312a] bg-[#28211d] px-2 py-1 text-xs">
                               {numericCols.map((c) => <option key={c} value={c}>{c}</option>)}
                             </select>
-                            <select value={yCol} onChange={(e) => setCustomY(e.target.value)} className="rounded-lg border border-[#322d46] bg-[#272336] px-2 py-1 text-xs">
+                            <select value={yCol} onChange={(e) => setCustomY(e.target.value)} className="rounded-lg border border-[#3d312a] bg-[#28211d] px-2 py-1 text-xs">
                               {numericCols.map((c) => <option key={c} value={c}>{c}</option>)}
                             </select>
                           </div>
                         </div>
                         <EChartBox option={customScatterOption} height={270} />
                       </div>
-                      <div className="rounded-xl border border-[#322d46] bg-[#1e1b29] p-4">
+                      <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
                         <h3 className="mb-3 text-sm font-semibold">Top Numeric Correlations</h3>
                         <table className="w-full text-left text-xs">
-                          <thead className="border-b border-[#322d46] text-gray-400 uppercase">
+                          <thead className="border-b border-[#3d312a] text-gray-400 uppercase">
                             <tr><th className="py-2 pr-3">Column A</th><th className="py-2 pr-3">Column B</th><th className="py-2 pr-3">Pearson r</th><th className="py-2">Strength</th></tr>
                           </thead>
-                          <tbody className="divide-y divide-[#322d46]/70">
+                          <tbody className="divide-y divide-[#3d312a]/70">
                             {activeDs.correlations.slice(0, 8).map((c) => (
                               <tr key={`${c.a}-${c.b}`}>
                                 <td className="py-2 pr-3">{c.a}</td>
@@ -1102,7 +1102,7 @@ function App() {
                         <button
                           type="button"
                           onClick={() => downloadBlob("clove_mercuro_report.html", `<!DOCTYPE html><html><body style="font-family:Segoe UI,sans-serif;max-width:960px;margin:24px auto;">${document.getElementById("printReportRoot").innerHTML}</body></html>`, "text/html")}
-                          className="rounded-lg border border-[#322d46] bg-[#272336] px-3 py-1.5 text-xs font-semibold hover:border-violet-500"
+                          className="rounded-lg border border-[#3d312a] bg-[#28211d] px-3 py-1.5 text-xs font-semibold hover:border-orange-500"
                         >
                           Download HTML Report
                         </button>
@@ -1114,18 +1114,18 @@ function App() {
                             const rowsCsv = activeDs.profiles.map((p) => `"${p.col}",${p.type},${p.nonNull},${fmt(p.missingPct, 2)},${p.unique},${p.type === "numeric" ? fmt(p.min, 4) : ""},${p.type === "numeric" ? fmt(p.mean, 4) : `"${p.topVal}"`},${p.type === "numeric" ? fmt(p.max, 4) : ""},${p.outliers || 0}`).join("\n");
                             downloadBlob("dataset_summary_profile.csv", hdr + rowsCsv, "text/csv");
                           }}
-                          className="rounded-lg border border-[#322d46] bg-[#272336] px-3 py-1.5 text-xs font-semibold hover:border-violet-500"
+                          className="rounded-lg border border-[#3d312a] bg-[#28211d] px-3 py-1.5 text-xs font-semibold hover:border-orange-500"
                         >
                           Export Summary CSV
                         </button>
-                        <button type="button" onClick={() => window.print()} className="rounded-lg bg-violet-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-violet-500">
+                        <button type="button" onClick={() => window.print()} className="rounded-lg bg-orange-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-orange-500">
                           Print / Save PDF
                         </button>
                       </div>
                     </div>
 
                     <article id="printReportRoot" className="print-report rounded-xl bg-white p-8 text-gray-900 shadow-xl">
-                      <div className="mb-5 flex flex-wrap justify-between border-b-2 border-purple-800 pb-4">
+                      <div className="mb-5 flex flex-wrap justify-between border-b-2 border-orange-600 pb-4">
                         <div>
                           <h1 className="text-xl font-bold text-gray-900">Clove Mercuro — Automated BHMS &amp; Dataset Report</h1>
                           <p className="text-xs text-gray-600">Project: {projectTitle} • Generated: {new Date().toLocaleString()}</p>
@@ -1137,7 +1137,7 @@ function App() {
                       </div>
 
                       <h3 className="mb-2 text-sm font-bold text-gray-900">1. Key Structural &amp; Hardware Findings</h3>
-                      <div className="mb-5 rounded border-l-4 border-violet-600 bg-violet-50 p-3 text-xs text-gray-800">
+                      <div className="mb-5 rounded border-l-4 border-orange-600 bg-orange-50 p-3 text-xs text-gray-800">
                         <div><strong>Modal Frequency Drift (Span 14):</strong> Mean frequency on Span 14 is <strong>{fmt(stats(filteredTelemetry.filter((r) => Number(r.span) === 14 && typeof r.frequency_hz === "number").map((r) => r.frequency_hz)).mean, 2)} Hz</strong> vs. <strong>{fmt(stats(filteredTelemetry.filter((r) => Number(r.span) !== 14 && typeof r.frequency_hz === "number" && r.frequency_hz < 100).map((r) => r.frequency_hz)).mean, 2)} Hz</strong> baseline.</div>
                         <div className="mt-1"><strong>Dynamic Train Loading:</strong> Train events average <strong>{fmt(stats(filteredTelemetry.filter((r) => Number(r.train_event_flag) === 1 && typeof r.pga_max_axis === "number").map((r) => r.pga_max_axis)).mean, 1)} mg</strong> PGA vs. <strong>{fmt(stats(filteredTelemetry.filter((r) => Number(r.train_event_flag) === 0 && typeof r.pga_max_axis === "number").map((r) => r.pga_max_axis)).mean, 1)} mg</strong> ambient.</div>
                       </div>
@@ -1194,36 +1194,36 @@ function App() {
                 animate={{ x: 0, opacity: 1 }}
                 exit={{ x: "100%", opacity: 0 }}
                 transition={{ duration: 0.25, ease: EASE_OUT }}
-                className="no-print fixed bottom-0 right-0 top-0 z-50 w-full max-w-md overflow-y-auto border-l border-[#322d46] bg-[#1a1726] p-6 shadow-2xl"
+                className="no-print fixed bottom-0 right-0 top-0 z-50 w-full max-w-md overflow-y-auto border-l border-[#3d312a] bg-[#1c1715] p-6 shadow-2xl"
               >
-                <div className="mb-4 flex items-start justify-between border-b border-[#322d46] pb-3">
+                <div className="mb-4 flex items-start justify-between border-b border-[#3d312a] pb-3">
                   <div>
-                    <div className="text-xs font-semibold uppercase tracking-wider text-violet-300">{drawerNode.sensor_type}</div>
+                    <div className="text-xs font-semibold uppercase tracking-wider text-orange-300">{drawerNode.sensor_type}</div>
                     <h2 className="text-xl font-bold text-white">{drawerNode.node_id}</h2>
                     <p className="text-xs text-gray-400">Span {drawerNode.span} • {drawerNode.level}</p>
                   </div>
-                  <button type="button" onClick={() => setDrawerNode(null)} className="rounded-lg border border-[#322d46] px-2.5 py-1 text-xs text-gray-300 hover:bg-[#272336]">
+                  <button type="button" onClick={() => setDrawerNode(null)} className="rounded-lg border border-[#3d312a] px-2.5 py-1 text-xs text-gray-300 hover:bg-[#28211d]">
                     Close
                   </button>
                 </div>
 
                 <div className="space-y-4 text-xs">
-                  <div className="flex items-center justify-between rounded-lg border border-[#322d46] bg-[#13111a] p-3">
+                  <div className="flex items-center justify-between rounded-lg border border-[#3d312a] bg-[#120f0e] p-3">
                     <span className="text-gray-400">Node Status</span>
                     <Badge label={drawerNode.status} />
                   </div>
                   <div className="grid grid-cols-2 gap-2.5">
-                    <div className="rounded-lg border border-[#322d46] bg-[#13111a] p-3"><div className="text-gray-400">Gateway</div><div className="mt-1 font-semibold">{drawerNode.gateway}</div></div>
-                    <div className="rounded-lg border border-[#322d46] bg-[#13111a] p-3"><div className="text-gray-400">Firmware</div><div className="mt-1 font-semibold">{drawerNode.firmware}</div></div>
-                    <div className="rounded-lg border border-[#322d46] bg-[#13111a] p-3"><div className="text-gray-400">Pier Distance</div><div className="mt-1 font-semibold">{drawerNode.pier_dist_m} m</div></div>
-                    <div className="rounded-lg border border-[#322d46] bg-[#13111a] p-3"><div className="text-gray-400">Last Packet</div><div className="mt-1 font-semibold">{lastSeenMap.get(drawerNode.node_id) || "—"}</div></div>
+                    <div className="rounded-lg border border-[#3d312a] bg-[#120f0e] p-3"><div className="text-gray-400">Gateway</div><div className="mt-1 font-semibold">{drawerNode.gateway}</div></div>
+                    <div className="rounded-lg border border-[#3d312a] bg-[#120f0e] p-3"><div className="text-gray-400">Firmware</div><div className="mt-1 font-semibold">{drawerNode.firmware}</div></div>
+                    <div className="rounded-lg border border-[#3d312a] bg-[#120f0e] p-3"><div className="text-gray-400">Pier Distance</div><div className="mt-1 font-semibold">{drawerNode.pier_dist_m} m</div></div>
+                    <div className="rounded-lg border border-[#3d312a] bg-[#120f0e] p-3"><div className="text-gray-400">Last Packet</div><div className="mt-1 font-semibold">{lastSeenMap.get(drawerNode.node_id) || "—"}</div></div>
                   </div>
 
                   <div>
                     <h3 className="mb-2 font-semibold text-gray-200">Node Alarms</h3>
                     <div className="space-y-2">
                       {alarms.filter((a) => a.node_id === drawerNode.node_id).map((a) => (
-                        <div key={a.alarm_id} className="rounded-lg border border-[#322d46] bg-[#13111a] p-2.5">
+                        <div key={a.alarm_id} className="rounded-lg border border-[#3d312a] bg-[#120f0e] p-2.5">
                           <div className="flex items-center justify-between">
                             <strong>{a.alarm_id}</strong>
                             <Badge label={a.severity} />
@@ -1232,7 +1232,7 @@ function App() {
                         </div>
                       ))}
                       {alarms.filter((a) => a.node_id === drawerNode.node_id).length === 0 && (
-                        <div className="rounded-lg border border-[#322d46] bg-[#13111a] p-2.5 text-gray-400">No active or historical alarms for this node.</div>
+                        <div className="rounded-lg border border-[#3d312a] bg-[#120f0e] p-2.5 text-gray-400">No active or historical alarms for this node.</div>
                       )}
                     </div>
                   </div>
@@ -1241,7 +1241,7 @@ function App() {
                     <button
                       type="button"
                       onClick={() => { setSelectedNodeId(drawerNode.node_id); setActiveTab("analytics"); setDrawerNode(null); }}
-                      className="flex-1 rounded-lg bg-violet-600 py-2 font-semibold text-white hover:bg-violet-500"
+                      className="flex-1 rounded-lg bg-orange-600 py-2 font-semibold text-white hover:bg-orange-500"
                     >
                       Inspect Telemetry Charts
                     </button>
@@ -1257,3 +1257,4 @@ function App() {
 }
 
 ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+

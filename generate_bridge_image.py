@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 WIDTH = 1920
 HEIGHT = 600
-BG_COLOR = (19, 17, 26)  # #13111A Mercuro dark canvas
+BG_COLOR = (18, 15, 14)  # #120F0E dark warm charcoal canvas
 
 # Span boundaries (x_start, x_end, crown_y, label) aligned to Nodes_Metadata.csv coordinates:
 #   S1: (140, 210) Arch Crown, (185, 340) On deck
@@ -110,9 +110,9 @@ def draw_bridge(output_path: Path) -> None:
 
         for hx in hanger_xs:
             hy = arch_y(hx, x0, x1, crown_y)
-            draw.line([(hx, hy + 2), (hx, DECK_Y - 4)], fill=(139, 92, 246, 115), width=2)
+            draw.line([(hx, hy + 2), (hx, DECK_Y - 4)], fill=(249, 115, 22, 120), width=2)
 
-        # Twin arch ribs (back + front glow)
+        # Twin arch ribs (back + front glow in vivid orange)
         pts_outer = []
         pts_inner = []
         for i in range(41):
@@ -120,13 +120,13 @@ def draw_bridge(output_path: Path) -> None:
             py = arch_y(px, x0, x1, crown_y)
             pts_outer.append((px, py - 2))
             pts_inner.append((px, py + 2))
-        draw.line(pts_outer, fill=(139, 92, 246, 110), width=6)
-        draw.line(pts_inner, fill=(196, 181, 253, 225), width=3)
+        draw.line(pts_outer, fill=(249, 115, 22, 125), width=6)
+        draw.line(pts_inner, fill=(253, 186, 116, 235), width=3)
 
     # Continuous railway deck girder centered at y = 340
-    draw.rectangle([25, DECK_Y - 6, WIDTH - 25, DECK_Y + 6], fill=(51, 58, 82, 245))
-    draw.line([(25, DECK_Y - 6), (WIDTH - 25, DECK_Y - 6)], fill=(167, 139, 250, 200), width=2)
-    draw.line([(25, DECK_Y + 6), (WIDTH - 25, DECK_Y + 6)], fill=(100, 116, 139, 180), width=2)
+    draw.rectangle([25, DECK_Y - 6, WIDTH - 25, DECK_Y + 6], fill=(54, 46, 42, 245))
+    draw.line([(25, DECK_Y - 6), (WIDTH - 25, DECK_Y - 6)], fill=(251, 146, 60, 210), width=2)
+    draw.line([(25, DECK_Y + 6), (WIDTH - 25, DECK_Y + 6)], fill=(120, 113, 108, 180), width=2)
     # Subtle rail sleepers
     for tx in range(35, WIDTH - 35, 14):
         draw.line([(tx, DECK_Y - 2), (tx + 6, DECK_Y - 2)], fill=(226, 232, 240, 75), width=2)
