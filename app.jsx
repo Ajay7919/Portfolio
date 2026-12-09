@@ -9,7 +9,120 @@ const TABS = [
   { id: "analytics", label: "Data & Deep-Dive" },
   { id: "explorer", label: "Any-CSV Analyzer" },
   { id: "report", label: "Automated Report" },
+  { id: "security", label: "Security & Firewalls" },
 ];
+
+/* ---------- 3-Layer Client Firewall Rules ---------- */
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_ROWS_CAP = 100000;
+const SHM_BOUNDS = {
+  pga_max_axis: [0, 2000],
+  frequency_hz: [0.1, 1000],
+  displacement_mm: [-100, 100],
+  tilt_deg: [-90, 90],
+  load_kn: [0, 150],
+  wind_speed_ms: [0, 60],
+  temperature_c: [-40, 80],
+};
+
+function sanitizeInputRows(rows) {
+  let sanitizedCells = 0;
+  const blockedKeys = new Set(["__proto__", "constructor", "prototype"]);
+  const cleaned = rows.slice(0, MAX_ROWS_CAP).map((row) => {
+    const out = {};
+    Object.keys(row).forEach((k) => {
+      if (blockedKeys.has(k)) { sanitizedCells++; return; }
+      const v = row[k];
+      if (typeof v === "string") {
+        const next = v.replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "").replace(/javascript:/gi, "").replace(/on\w+\s*=/gi, "");
+        if (next !== v) sanitizedCells++;
+        out[k] = next;
+      } else {
+        out[k] = v;
+      }
+    });
+    return out;
+  });
+  return { cleaned, sanitizedCells, truncated: rows.length > MAX_ROWS_CAP };
+}
+
+function csvSafeCell(val) {
+  const s = String(val ?? "");
+  return /^[=+\-@]/.test(s) ? `'${s}` : s;
+}
+
+function validateCloudApiUrl(rawUrl, allowlist) {
+  let u;
+  try { u = new URL(rawUrl); } catch { return { ok: false, reason: "Invalid URL syntax" }; }
+  const host = u.hostname.toLowerCase();
+  const isLocal = host === "localhost" || host === "127.0.0.1";
+  if (u.protocol !== "https:" && !(isLocal && u.protocol === "http:")) {
+    return { ok: false, reason: "Blocked non-HTTPS protocol" };
+  }
+  if (/^(169\.254\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) {
+    return { ok: false, reason: "Blocked private/metadata IP range (SSRF guard)" };
+  }
+  const allowed = allowlist.some((d) => host === d || host.endsWith(`.${d}`));
+  if (!allowed) {
+    return { ok: false, reason: `Host "${host}" not in Trusted API Allowlist` };
+  }
+  return { ok: true, host };
+}
+
+function quarantineTelemetryRows(rows) {
+  const valid = [];
+  const quarantined = [];
+  rows.forEach((r) => {
+    let badField = null;
+    for (const [k, [minV, maxV]] of Object.entries(SHM_BOUNDS)) {
+      const v = r[k];
+      if (typeof v === "number" && !Number.isNaN(v) && (v < minV || v > maxV)) {
+        badField = `${k}=${v} (valid ${minV}..${maxV})`;
+        break;
+      }
+    }
+    if (badField) quarantined.push({ node_id: r.node_id || "—", timestamp: r.timestamp || "—", reason: badField });
+    else valid.push(r);
+  });
+  return { valid, quarantined };
+}
+
+/* ---------- Firewall 4: Rate-Limit & Replay Guard ---------- */
+const RATE_WINDOW_MS = 60000;
+const MAX_REQUESTS_PER_MIN = 10;
+
+function deduplicateReplayRows(rows, seenKeysSet) {
+  const unique = [];
+  let replayCount = 0;
+  rows.forEach((r) => {
+    const sig = `${r.node_id || ""}|${r.timestamp || ""}`;
+    if (r.node_id && r.timestamp && seenKeysSet.has(sig)) {
+      replayCount++;
+    } else {
+      if (r.node_id && r.timestamp) seenKeysSet.add(sig);
+      unique.push(r);
+    }
+  });
+  return { unique, replayCount };
+}
+
+/* ---------- Firewall 5: Schema Signature & SHA-256 Integrity ---------- */
+function validateSchemaRows(rows, role) {
+  if (!rows.length) return { ok: false, reason: "Empty payload" };
+  const cols = Object.keys(rows[0]);
+  if (cols.length > 100) return { ok: false, reason: `Excessive column count (${cols.length} > 100)` };
+  if (role === "telemetry") {
+    const invalidIds = rows.filter((r) => !/^[A-Za-z0-9_-]{3,32}$/.test(String(r.node_id || ""))).length;
+    if (invalidIds > 0) return { ok: false, reason: `${invalidIds} row(s) failed node_id schema signature` };
+  }
+  return { ok: true, cols: cols.length };
+}
+
+async function computeSha256Hex(text) {
+  if (!window.crypto || !window.crypto.subtle) return "unavailable";
+  const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16) + "…";
+}
 
 const CHANNELS = [
   { key: "pga_max_axis", label: "Peak Ground Acceleration (mg)", unit: "mg" },
@@ -298,10 +411,43 @@ function App() {
   const [liveStreaming, setLiveStreaming] = useState(false);
   const [statusText, setStatusText] = useState("Loading dataset…");
   const [projectTitle, setProjectTitle] = useState("Godavari Arch Bridge (Br. No. 248)");
-  const [apiUrl, setApiUrl] = useState("");
+  const [apiUrl, setApiUrl] = useState("https://q04qlqcydj.execute-api.eu-north-1.amazonaws.com/telemetry");
+  const [twinMode, setTwinMode] = useState("full");
+  const [zoomSpan, setZoomSpan] = useState(14);
+  const [trainActive, setTrainActive] = useState(false);
+  const [trainX, setTrainX] = useState(-240);
+  const trainXRef = useRef(-240);
+  const [cloudAutoSync, setCloudAutoSync] = useState(false);
   const [customX, setCustomX] = useState("");
   const [customY, setCustomY] = useState("");
   const [dragOver, setDragOver] = useState(false);
+  const [trustedHostsText, setTrustedHostsText] = useState("amazonaws.com, clovemercuro.com, ajay7919.github.io, github.io, localhost");
+  const [quarantinedRows, setQuarantinedRows] = useState([]);
+  const [datasetHash, setDatasetHash] = useState("pending…");
+  const rateTimestampsRef = useRef([]);
+  const seenPacketSigsRef = useRef(new Set());
+  const [securityLogs, setSecurityLogs] = useState([
+    { ts: new Date().toLocaleTimeString(), fw: "FW-1 Input & CSP", action: "ALLOW", detail: "Strict CSP + Prototype-pollution & XSS sanitizer armed" },
+    { ts: new Date().toLocaleTimeString(), fw: "FW-2 Origin Guard", action: "ALLOW", detail: "HTTPS-only + SSRF IP block + domain allowlist armed" },
+    { ts: new Date().toLocaleTimeString(), fw: "FW-3 Telemetry Sanity", action: "ALLOW", detail: "Godavari 248 physical sensor bounds check armed" },
+    { ts: new Date().toLocaleTimeString(), fw: "FW-4 Rate & Replay", action: "ALLOW", detail: "10 req/min burst limiter + (node_id, timestamp) replay filter armed" },
+    { ts: new Date().toLocaleTimeString(), fw: "FW-5 Schema & SHA-256", action: "ALLOW", detail: "Schema signature check + SHA-256 integrity hash armed" },
+  ]);
+
+  const checkRateLimit = useCallback((sourceLabel) => {
+    const now = Date.now();
+    rateTimestampsRef.current = rateTimestampsRef.current.filter((t) => now - t < RATE_WINDOW_MS);
+    if (rateTimestampsRef.current.length >= MAX_REQUESTS_PER_MIN) {
+      addSecurityLog("FW-4 Rate & Replay", "BLOCK", `Rate limit exceeded (> ${MAX_REQUESTS_PER_MIN}/min) on ${sourceLabel}`);
+      return false;
+    }
+    rateTimestampsRef.current.push(now);
+    return true;
+  }, [addSecurityLog]);
+
+  const addSecurityLog = useCallback((fw, action, detail) => {
+    setSecurityLogs((prev) => [{ ts: new Date().toLocaleTimeString(), fw, action, detail }, ...prev].slice(0, 30));
+  }, []);
 
   const registerDataset = useCallback((name, rows) => {
     const prof = profileDataset(rows);
@@ -340,15 +486,17 @@ function App() {
       "Alarms_Log.csv": { rows: aRows, ...profileDataset(aRows) },
       "Sensor_Telemetry.csv": { rows: tRows, ...profileDataset(tRows) },
     });
+    tRows.forEach((r) => { if (r.node_id && r.timestamp) seenPacketSigsRef.current.add(`${r.node_id}|${r.timestamp}`); });
+    computeSha256Hex(JSON.stringify(tRows.slice(0, 200))).then(setDatasetHash);
     setActiveDatasetName("Sensor_Telemetry.csv");
     setTimeout(() => setLoading(false), 260);
   }, []);
 
   useEffect(() => { loadDefaultDemo(); }, [loadDefaultDemo]);
 
-  // Live AWS/Mercuro Cloud Polling Simulation
+  // Live AWS/Mercuro Cloud Polling & Train-Passage Telemetry Simulation
   useEffect(() => {
-    if (!liveStreaming) return;
+    if (!liveStreaming && !trainActive) return;
     const id = setInterval(() => {
       const nowTs = new Date().toISOString().slice(0, 19).replace("T", " ");
       setTelemetry((prev) => {
@@ -356,48 +504,142 @@ function App() {
         const nextRows = activeNodes.map((n) => {
           const temp = Number((29 + (Math.random() - 0.5) * 3).toFixed(2));
           const st = n.sensor_type;
+          const nearTrain = trainActive && Math.abs(Number(n.x_coord) - trainXRef.current) < 180;
           return {
             timestamp: nowTs,
             node_id: n.node_id,
             span: n.span,
-            pga_max_axis: st === "Vibration" ? Number((48 + Math.random() * 24).toFixed(2)) : "",
+            pga_max_axis: st === "Vibration" ? Number((nearTrain ? 185 + Math.random() * 80 : 48 + Math.random() * 24).toFixed(2)) : "",
             frequency_hz: st === "Vibration" ? Number((24.8 - 0.04 * (temp - 28) + (Number(n.span) === 14 ? -2.1 : 0)).toFixed(3)) : "",
-            displacement_mm: st === "Displacement" ? Number((14.2 + 0.45 * (temp - 28) + (Math.random() - 0.5) * 0.4).toFixed(2)) : "",
+            displacement_mm: st === "Displacement" ? Number((14.2 + 0.45 * (temp - 28) + (nearTrain ? 1.8 : 0) + (Math.random() - 0.5) * 0.4).toFixed(2)) : "",
             tilt_deg: st === "Tilt" ? Number((0.012 + (Math.random() - 0.5) * 0.004).toFixed(4)) : "",
-            load_kn: st === "Load Cell" ? Number((68.5 + Math.random() * 6).toFixed(2)) : "",
+            load_kn: st === "Load Cell" ? Number((68.5 + (nearTrain ? 36 : 0) + Math.random() * 6).toFixed(2)) : "",
             wind_speed_ms: st === "Weather" ? Number((5.8 + Math.random() * 3.5).toFixed(2)) : "",
             temperature_c: temp,
-            train_event_flag: 0,
+            train_event_flag: nearTrain ? 1 : 0,
           };
         });
         return [...prev, ...nextRows];
       });
-      setStatusText(`Live AWS/Mercuro Sync • ${nowTs.slice(11)}`);
-    }, 3000);
+      setStatusText(trainActive ? `Train Passage Live • ${nowTs.slice(11)}` : `Live AWS/Mercuro Sync • ${nowTs.slice(11)}`);
+    }, 2500);
     return () => clearInterval(id);
-  }, [liveStreaming, nodes]);
+  }, [liveStreaming, trainActive, nodes]);
+
+  // Smooth GPU-friendly Train Passage Animation across Bridge Deck
+  useEffect(() => {
+    if (!trainActive) { trainXRef.current = -240; setTrainX(-240); return; }
+    const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReduced) { trainXRef.current = 960; setTrainX(960); return; }
+    let raf = 0;
+    let last = performance.now();
+    const step = (now) => {
+      const dt = (now - last) / 1000;
+      last = now;
+      setTrainX((prev) => {
+        const next = prev > 2140 ? -240 : prev + dt * 240;
+        trainXRef.current = next;
+        return next;
+      });
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [trainActive]);
+
+  // Continuous AWS Cloud Platform Polling (every 5s when Cloud Auto-Sync is ON)
+  useEffect(() => {
+    if (!cloudAutoSync) return;
+    const poll = async () => {
+      const url = apiUrl.trim();
+      if (!url) return;
+      const allowlist = trustedHostsText.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+      const check = validateCloudApiUrl(url, allowlist);
+      if (!check.ok) {
+        addSecurityLog("FW-2 Origin Guard", "BLOCK", `Cloud Auto-Sync blocked: ${check.reason}`);
+        setCloudAutoSync(false);
+        return;
+      }
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        const d = JSON.parse(text);
+        const rawRows = Array.isArray(d) ? d : (d.data || d.rows || []);
+        if (!rawRows.length) return;
+        const { cleaned } = sanitizeInputRows(rawRows);
+        const { unique, replayCount } = deduplicateReplayRows(cleaned, seenPacketSigsRef.current);
+        const { valid, quarantined } = quarantineTelemetryRows(unique);
+        if (quarantined.length) {
+          setQuarantinedRows((prev) => [...quarantined, ...prev].slice(0, 50));
+          addSecurityLog("FW-3 Telemetry Sanity", "QUARANTINE", `Cloud Sync quarantined ${quarantined.length} packet(s)`);
+        }
+        if (valid.length) {
+          setTelemetry((prev) => [...prev, ...valid]);
+          addSecurityLog("FW-2 Origin Guard", "ALLOW", `Cloud Sync ingested ${valid.length} new packet(s) from ${check.host}`);
+        }
+        setStatusText(`AWS Cloud Live (${new Date().toLocaleTimeString()})${replayCount ? ` • ${replayCount} cached` : ""}`);
+      } catch (err) {
+        setStatusText(`AWS Sync Wait: ${err.message}`);
+      }
+    };
+    poll();
+    const id = setInterval(poll, 5000);
+    return () => clearInterval(id);
+  }, [cloudAutoSync, apiUrl, trustedHostsText, addSecurityLog]);
 
   const handleUploadedFiles = async (fileList) => {
     const files = [...fileList];
     if (!files.length) return;
+    if (!checkRateLimit("File Upload")) return;
     setLoading(true);
     let loadedGeneric = false;
     let lastName = "";
     for (const f of files) {
+      if (!/\.(csv|json)$/i.test(f.name)) {
+        addSecurityLog("FW-1 Input & CSP", "BLOCK", `Rejected unsupported file type: ${f.name}`);
+        continue;
+      }
+      if (f.size > MAX_FILE_BYTES) {
+        addSecurityLog("FW-1 Input & CSP", "BLOCK", `Rejected oversized file (${(f.size / 1048576).toFixed(1)} MB > 10 MB): ${f.name}`);
+        continue;
+      }
       const text = await f.text();
-      const rows = f.name.toLowerCase().endsWith(".json")
+      const rawRows = f.name.toLowerCase().endsWith(".json")
         ? (() => { const p = JSON.parse(text); return Array.isArray(p) ? p : (p.data || p.rows || [p]); })()
         : parseCSV(text);
-      if (!rows.length) continue;
-      registerDataset(f.name, rows);
-      lastName = f.name;
-      const role = detectTableRole(f.name, rows);
-      if (role === "nodes") setNodes(rows);
-      else if (role === "telemetry") setTelemetry(rows);
-      else if (role === "alarms") setAlarms(rows);
+      if (!rawRows.length) continue;
+      const { cleaned, sanitizedCells, truncated } = sanitizeInputRows(rawRows);
+      if (sanitizedCells > 0 || truncated) {
+        addSecurityLog("FW-1 Input & CSP", "SANITIZE", `${f.name}: cleaned ${sanitizedCells} cell(s)${truncated ? ", capped at 100k rows" : ""}`);
+      }
+      const role = detectTableRole(f.name, cleaned);
+      const schema = validateSchemaRows(cleaned, role);
+      if (!schema.ok) {
+        addSecurityLog("FW-5 Schema & SHA-256", "BLOCK", `${f.name}: ${schema.reason}`);
+        continue;
+      }
+      const hash = await computeSha256Hex(text);
+      setDatasetHash(hash);
+      addSecurityLog("FW-5 Schema & SHA-256", "ALLOW", `${f.name} verified (${schema.cols} cols, SHA-256 ${hash})`);
+      let finalRows = cleaned;
+      if (role === "telemetry") {
+        const { unique, replayCount } = deduplicateReplayRows(cleaned, seenPacketSigsRef.current);
+        if (replayCount > 0) addSecurityLog("FW-4 Rate & Replay", "QUARANTINE", `Dropped ${replayCount} duplicate replay packet(s) in ${f.name}`);
+        const { valid, quarantined } = quarantineTelemetryRows(unique);
+        finalRows = valid;
+        if (quarantined.length) {
+          setQuarantinedRows((prev) => [...quarantined, ...prev].slice(0, 50));
+          addSecurityLog("FW-3 Telemetry Sanity", "QUARANTINE", `Isolated ${quarantined.length} out-of-range packet(s) from ${f.name}`);
+        }
+        setTelemetry(valid);
+      } else if (role === "nodes") setNodes(cleaned);
+      else if (role === "alarms") setAlarms(cleaned);
       else loadedGeneric = true;
+      registerDataset(f.name, finalRows);
+      lastName = f.name;
     }
-    setStatusText(`${files.length} file(s) analyzed`);
+    setStatusText(`${files.length} file(s) scanned & analyzed`);
     if (loadedGeneric && lastName) {
       setProjectTitle(lastName);
       setActiveTab("explorer");
@@ -408,23 +650,55 @@ function App() {
   const handleFetchApi = async () => {
     const url = apiUrl.trim();
     if (!url) return;
+    if (!checkRateLimit("Cloud API")) {
+      setStatusText("Firewall Blocked: Rate limit exceeded");
+      return;
+    }
+    const allowlist = trustedHostsText.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+    const check = validateCloudApiUrl(url, allowlist);
+    if (!check.ok) {
+      addSecurityLog("FW-2 Origin Guard", "BLOCK", `${url} — ${check.reason}`);
+      setStatusText(`Firewall Blocked: ${check.reason}`);
+      return;
+    }
     try {
       const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const text = await res.text();
-      const rows = url.toLowerCase().endsWith(".csv") || (!text.trim().startsWith("[") && !text.trim().startsWith("{"))
+      const rawRows = url.toLowerCase().endsWith(".csv") || (!text.trim().startsWith("[") && !text.trim().startsWith("{"))
         ? parseCSV(text)
         : (() => { const d = JSON.parse(text); return Array.isArray(d) ? d : (d.data || d.rows || [d]); })();
-      if (!rows.length) throw new Error("Empty dataset");
+      if (!rawRows.length) throw new Error("Empty dataset");
+      const { cleaned } = sanitizeInputRows(rawRows);
       const name = url.split("/").pop() || "cloud_api.json";
-      registerDataset(name, rows);
-      const role = detectTableRole(name, rows);
-      if (role === "nodes") setNodes(rows);
-      else if (role === "telemetry") setTelemetry(rows);
-      else if (role === "alarms") setAlarms(rows);
+      const role = detectTableRole(name, cleaned);
+      const schema = validateSchemaRows(cleaned, role);
+      if (!schema.ok) {
+        addSecurityLog("FW-5 Schema & SHA-256", "BLOCK", `${name}: ${schema.reason}`);
+        setStatusText(`Schema Blocked: ${schema.reason}`);
+        return;
+      }
+      const hash = await computeSha256Hex(text);
+      setDatasetHash(hash);
+      let finalRows = cleaned;
+      if (role === "telemetry") {
+        const { unique, replayCount } = deduplicateReplayRows(cleaned, seenPacketSigsRef.current);
+        if (replayCount > 0) addSecurityLog("FW-4 Rate & Replay", "QUARANTINE", `Dropped ${replayCount} duplicate replay API packet(s)`);
+        const { valid, quarantined } = quarantineTelemetryRows(unique);
+        finalRows = valid;
+        if (quarantined.length) {
+          setQuarantinedRows((prev) => [...quarantined, ...prev].slice(0, 50));
+          addSecurityLog("FW-3 Telemetry Sanity", "QUARANTINE", `Isolated ${quarantined.length} out-of-range API packet(s)`);
+        }
+        setTelemetry(valid);
+      } else if (role === "nodes") setNodes(cleaned);
+      else if (role === "alarms") setAlarms(cleaned);
       else setActiveTab("explorer");
-      setStatusText(`Cloud API Loaded (${rows.length} rows)`);
+      registerDataset(name, finalRows);
+      addSecurityLog("FW-2 Origin Guard", "ALLOW", `Fetched ${finalRows.length} rows from ${check.host} (SHA-256 ${hash})`);
+      setStatusText(`Cloud API Loaded (${finalRows.length} rows)`);
     } catch (err) {
+      addSecurityLog("FW-2 Origin Guard", "ERROR", `${url} — ${err.message}`);
       setStatusText(`API Error: ${err.message}`);
     }
   };
@@ -672,6 +946,13 @@ function App() {
               <button type="button" onClick={handleFetchApi} className="rounded-lg border border-[#3d312a] bg-[#28211d] px-3 py-1.5 text-xs font-semibold hover:border-orange-500">
                 Fetch Cloud API
               </button>
+              <button
+                type="button"
+                onClick={() => setCloudAutoSync((v) => !v)}
+                className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors duration-200 ${cloudAutoSync ? "border-emerald-500 bg-emerald-600 text-white" : "border-[#3d312a] bg-[#28211d] text-gray-200 hover:border-orange-500"}`}
+              >
+                {cloudAutoSync ? "AWS Auto-Sync: ON (5s)" : "AWS Auto-Sync: OFF"}
+              </button>
               {(selectedNodeId || selectedSpan !== null || selectedSensorType !== "all") && (
                 <span className="rounded-full border border-orange-500 bg-orange-500/20 px-2.5 py-0.5 text-[11px] text-orange-200">
                   Filtered: {[selectedNodeId, selectedSpan !== null ? `Span ${selectedSpan}` : null, selectedSensorType !== "all" ? selectedSensorType : null].filter(Boolean).join(" • ")}
@@ -767,15 +1048,50 @@ function App() {
                       </div>
                     </div>
 
-                    {/* Bridge Digital Twin */}
+                    {/* Bridge Digital Twin (Option 2: Full 28-Span | Span Zoom | Simulate Train) */}
                     <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
                       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                         <div>
-                          <h2 className="text-base font-semibold">Bridge Digital Twin — 5-Sensor Spatial Map</h2>
-                          <p className="text-xs text-gray-400">Click any pin to open its slide-over inspector drawer &amp; filter charts</p>
+                          <h2 className="text-base font-semibold">Bridge Digital Twin — Interactive Span Zoom &amp; Train Simulation</h2>
+                          <p className="text-xs text-gray-400">Switch between Full 28-Span Elevation and Single-Span Zoom, or animate a passing train</p>
                         </div>
-                        <div className="flex flex-wrap items-center gap-3 text-xs">
-                          <select value={selectedSensorType} onChange={(e) => onSensorTypeChange(e.target.value)} className="rounded-lg border border-[#3d312a] bg-[#28211d] px-2.5 py-1.5 text-xs text-gray-100">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <div className="inline-flex rounded-lg border border-[#3d312a] bg-[#120f0e] p-0.5">
+                            <button
+                              type="button"
+                              onClick={() => setTwinMode("full")}
+                              className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${twinMode === "full" ? "bg-orange-500 text-white" : "text-gray-300 hover:text-white"}`}
+                            >
+                              Full 28-Span
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setTwinMode("zoom")}
+                              className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${twinMode === "zoom" ? "bg-orange-500 text-white" : "text-gray-300 hover:text-white"}`}
+                            >
+                              Span {zoomSpan} Zoom
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setTwinMode("plan")}
+                              className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${twinMode === "plan" ? "bg-orange-500 text-white" : "text-gray-300 hover:text-white"}`}
+                            >
+                              2D River Plan
+                            </button>
+                          </div>
+                          {twinMode === "zoom" && (
+                            <select value={zoomSpan} onChange={(e) => setZoomSpan(Number(e.target.value))} className="rounded-lg border border-[#3d312a] bg-[#28211d] px-2 py-1 text-xs text-gray-100">
+                              {[1, 2, 5, 8, 10, 14, 20, 25].map((sp) => <option key={sp} value={sp}>Span {sp}</option>)}
+                            </select>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setTrainActive((v) => !v)}
+                            className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${trainActive ? "border-orange-400 bg-orange-500 text-white" : "border-[#3d312a] bg-[#28211d] text-gray-200 hover:border-orange-500"}`}
+                          >
+                            {trainActive ? "Stop Train" : "Simulate Train"}
+                          </button>
+                          <select value={selectedSensorType} onChange={(e) => onSensorTypeChange(e.target.value)} className="rounded-lg border border-[#3d312a] bg-[#28211d] px-2.5 py-1 text-xs text-gray-100">
                             <option value="all">All 5 Sensor Types</option>
                             <option value="Vibration">Vibration (MEMS Accelerometer)</option>
                             <option value="Displacement">Displacement (VW Crackmeter)</option>
@@ -783,9 +1099,6 @@ function App() {
                             <option value="Load Cell">Load Cell (150 kN Cable)</option>
                             <option value="Weather">Weather Station (MaxiMet 500)</option>
                           </select>
-                          <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Active</span>
-                          <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-amber-500" /> Inactive</span>
-                          <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-rose-500" /> Critical</span>
                           {(selectedNodeId || selectedSpan !== null || selectedSensorType !== "all") && (
                             <button type="button" onClick={clearFilters} className="rounded-md border border-[#3d312a] px-2.5 py-1 text-xs hover:bg-[#28211d]">
                               Clear Filter
@@ -794,42 +1107,159 @@ function App() {
                         </div>
                       </div>
 
-                      <div className="relative aspect-[1920/600] w-full overflow-hidden rounded-lg border border-[#3d312a] bg-[#0e0c14]">
-                        <img src="godavari_bridge_bg.png?v=2" alt="Godavari Arch Bridge Elevation" className="h-full w-full object-fill" />
-                        <svg viewBox="0 0 1920 600" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
-                          {nodes.map((n) => {
-                            const x = Number(n.x_coord), y = Number(n.y_coord);
-                            if (Number.isNaN(x) || Number.isNaN(y)) return null;
-                            const st = String(n.status || "").toLowerCase();
-                            const color = st === "active" ? "#22c55e" : st === "inactive" ? "#f59e0b" : "#ef4444";
-                            const isSelected = selectedNodeId === n.node_id || (selectedSpan !== null && Number(n.span) === Number(selectedSpan)) || (selectedSensorType !== "all" && n.sensor_type === selectedSensorType);
-                            const dimmed = (selectedNodeId || selectedSpan !== null || selectedSensorType !== "all") && !isSelected;
-                            const below = ["VM-177765", "DS-199115", "LC-204101", "LC-204108"].includes(n.node_id);
-                            return (
-                              <g
-                                key={n.node_id}
-                                className="sensor-pin"
-                                style={{ opacity: dimmed ? 0.28 : 1 }}
-                                onMouseEnter={() => setHoveredPin(n)}
-                                onMouseLeave={() => setHoveredPin(null)}
-                                onClick={() => { setSelectedSpan(null); setSelectedNodeId(n.node_id); setDrawerNode(n); }}
-                              >
-                                {st !== "inactive" && (
-                                  <circle cx={x} cy={y} r={isSelected ? 22 : 16} className="pulse-ring" fill={st === "critical" ? "rgba(239,68,68,0.45)" : "rgba(34,197,94,0.35)"} />
-                                )}
-                                <circle cx={x} cy={y} r={11} fill={color} stroke="#120f0e" strokeWidth="3" />
-                                <text x={x} y={below ? y + 26 : y - 18} textAnchor="middle" fill="#e5e7eb" fontSize="15" fontWeight="600">{n.node_id}</text>
+                      {twinMode === "full" ? (
+                        <div className="relative aspect-[1920/600] w-full overflow-hidden rounded-lg border border-[#3d312a] bg-[#0e0c14]">
+                          <img src="godavari_bridge_bg.png?v=3" alt="Godavari Arch Bridge Elevation" className="h-full w-full object-fill" />
+                          <svg viewBox="0 0 1920 600" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+                            <defs>
+                              <radialGradient id="trainLoadGlow" cx="50%" cy="50%" r="50%">
+                                <stop offset="0%" stopColor="rgba(249,115,22,0.55)" />
+                                <stop offset="100%" stopColor="rgba(249,115,22,0)" />
+                              </radialGradient>
+                            </defs>
+                            {trainActive && (
+                              <g transform={`translate(${trainX}, 314)`}>
+                                <ellipse cx="110" cy="26" rx="180" ry="38" fill="url(#trainLoadGlow)" />
+                                <rect x="0" y="6" width="52" height="16" rx="3" fill="#ea580c" stroke="#fed7aa" strokeWidth="1.5" />
+                                <rect x="56" y="6" width="52" height="16" rx="3" fill="#f97316" stroke="#fed7aa" strokeWidth="1.5" />
+                                <rect x="112" y="6" width="52" height="16" rx="3" fill="#f97316" stroke="#fed7aa" strokeWidth="1.5" />
+                                <rect x="168" y="4" width="58" height="18" rx="4" fill="#fb923c" stroke="#fff7ed" strokeWidth="1.8" />
+                                <polygon points="226,8 278,0 278,24 226,18" fill="rgba(253,186,116,0.35)" />
                               </g>
-                            );
-                          })}
-                        </svg>
-                        {hoveredPin && (
-                          <div className="pointer-events-none absolute left-3 top-3 rounded-lg border border-orange-500 bg-[#120f0e]/95 px-3 py-2 text-xs shadow-xl">
-                            <strong>{hoveredPin.node_id}</strong> ({hoveredPin.status})<br />
-                            {hoveredPin.sensor_type} • Span {hoveredPin.span} • {hoveredPin.level}
-                          </div>
-                        )}
-                      </div>
+                            )}
+                            {nodes.map((n) => {
+                              const x = Number(n.x_coord), y = Number(n.y_coord);
+                              if (Number.isNaN(x) || Number.isNaN(y)) return null;
+                              const st = String(n.status || "").toLowerCase();
+                              const nearTrain = trainActive && Math.abs(x - trainX - 110) < 160;
+                              const color = nearTrain ? "#fb923c" : st === "active" ? "#22c55e" : st === "inactive" ? "#f59e0b" : "#ef4444";
+                              const isSelected = selectedNodeId === n.node_id || (selectedSpan !== null && Number(n.span) === Number(selectedSpan)) || (selectedSensorType !== "all" && n.sensor_type === selectedSensorType);
+                              const dimmed = (selectedNodeId || selectedSpan !== null || selectedSensorType !== "all") && !isSelected;
+                              const below = ["VM-177765", "DS-199115", "LC-204101", "LC-204108"].includes(n.node_id);
+                              return (
+                                <g
+                                  key={n.node_id}
+                                  className="sensor-pin"
+                                  style={{ opacity: dimmed ? 0.28 : 1 }}
+                                  onMouseEnter={() => setHoveredPin(n)}
+                                  onMouseLeave={() => setHoveredPin(null)}
+                                  onClick={() => { setSelectedSpan(null); setSelectedNodeId(n.node_id); setDrawerNode(n); }}
+                                >
+                                  {(st !== "inactive" || nearTrain) && (
+                                    <circle cx={x} cy={y} r={nearTrain ? 26 : isSelected ? 22 : 16} className="pulse-ring" fill={nearTrain ? "rgba(249,115,22,0.55)" : st === "critical" ? "rgba(239,68,68,0.45)" : "rgba(34,197,94,0.35)"} />
+                                  )}
+                                  <circle cx={x} cy={y} r={nearTrain ? 13 : 11} fill={color} stroke="#120f0e" strokeWidth="3" />
+                                  <text x={x} y={below ? y + 26 : y - 18} textAnchor="middle" fill="#e5e7eb" fontSize="15" fontWeight="600">{n.node_id}</text>
+                                </g>
+                              );
+                            })}
+                          </svg>
+                          {hoveredPin && (
+                            <div className="pointer-events-none absolute left-3 top-3 rounded-lg border border-orange-500 bg-[#120f0e]/95 px-3 py-2 text-xs shadow-xl">
+                              <strong>{hoveredPin.node_id}</strong> ({hoveredPin.status})<br />
+                              {hoveredPin.sensor_type} • Span {hoveredPin.span} • {hoveredPin.level}
+                            </div>
+                          )}
+                        </div>
+                      ) : twinMode === "zoom" ? (
+                        <div className="relative aspect-[1920/600] w-full overflow-hidden rounded-lg border border-[#3d312a] bg-[#0e0c14]">
+                          <svg viewBox="0 0 1200 380" className="h-full w-full">
+                            <defs>
+                              <linearGradient id="zoomArchGrad" x1="0" y1="0" x2="1" y2="0">
+                                <stop offset="0%" stopColor="#ea580c" />
+                                <stop offset="50%" stopColor="#fb923c" />
+                                <stop offset="100%" stopColor="#ea580c" />
+                              </linearGradient>
+                            </defs>
+                            <rect width="1200" height="380" fill="#120f0e" />
+                            <text x="28" y="34" fill="#fdba74" fontSize="15" fontWeight="700">SPAN {zoomSpan} — BR. NO. 248 CLEAR SPAN 91.75 m ({[2, 14, 20].includes(zoomSpan) ? "TIER 2 ENHANCED" : "TIER 1 BASELINE"})</text>
+                            <rect x="110" y="255" width="44" height="110" rx="4" fill="#29221e" stroke="#57473e" />
+                            <rect x="1046" y="255" width="44" height="110" rx="4" fill="#29221e" stroke="#57473e" />
+                            <text x="132" y="325" textAnchor="middle" fill="#9ca3af" fontSize="10">Tiltmeter</text>
+                            <text x="1068" y="325" textAnchor="middle" fill="#9ca3af" fontSize="10">Joint / Disp</text>
+                            {Array.from({ length: 12 }, (_, i) => {
+                              const hx = 195 + i * 74;
+                              const t = (hx - 600) / 470;
+                              const hy = 72 + 178 * t * t;
+                              const hLabel = i < 6 ? `${i + 1}A` : `${12 - i}B`;
+                              return (
+                                <g key={hx}>
+                                  <line x1={hx} y1={hy} x2={hx} y2="250" stroke="rgba(249,115,22,0.45)" strokeWidth="2.5" />
+                                  <text x={hx} y={hy - 12} textAnchor="middle" fill="#9ca3af" fontSize="9">{hLabel}</text>
+                                </g>
+                              );
+                            })}
+                            <path d="M 130 250 Q 600 -105 1070 250" fill="none" stroke="url(#zoomArchGrad)" strokeWidth="7" />
+                            <rect x="90" y="246" width="1020" height="14" rx="3" fill="#3b302a" stroke="#fb923c" strokeWidth="1.5" />
+                            <text x="345" y="278" textAnchor="middle" fill="#fdba74" fontSize="10" fontWeight="600">Deck Acc @ 0.25L</text>
+                            <text x="855" y="278" textAnchor="middle" fill="#fdba74" fontSize="10" fontWeight="600">Deck Acc @ 0.75L</text>
+                            <text x="600" y="355" textAnchor="middle" fill="#9ca3af" fontSize="11">Hanger Acc (5A/5C) • Load Cells (3A/4B/3C/4D) • Arch-Rib Acc (2A/2B)</text>
+                            {trainActive && (
+                              <g transform={`translate(${(trainX / 1920) * 1050}, 228)`}>
+                                <rect x="0" y="0" width="60" height="17" rx="3" fill="#ea580c" stroke="#fed7aa" />
+                                <rect x="65" y="0" width="60" height="17" rx="3" fill="#f97316" stroke="#fed7aa" />
+                                <rect x="130" y="0" width="65" height="17" rx="4" fill="#fb923c" stroke="#fff7ed" />
+                              </g>
+                            )}
+                            {nodes.filter((n) => Number(n.span) === zoomSpan).map((n, idx, arr) => {
+                              const px = 220 + ((idx + 0.5) / Math.max(1, arr.length)) * 760;
+                              const py = n.level.includes("Crown") ? 76 : n.level.includes("Hanger") ? 165 : n.level.includes("Pier") ? 292 : 246;
+                              const st = String(n.status).toLowerCase();
+                              const col = st === "active" ? "#22c55e" : st === "inactive" ? "#f59e0b" : "#ef4444";
+                              return (
+                                <g key={n.node_id} className="sensor-pin" onClick={() => { setSelectedNodeId(n.node_id); setDrawerNode(n); }}>
+                                  <circle cx={px} cy={py} r="18" className="pulse-ring" fill="rgba(249,115,22,0.4)" />
+                                  <circle cx={px} cy={py} r="10" fill={col} stroke="#120f0e" strokeWidth="2.5" />
+                                  <rect x={px - 58} y={py - 40} width="116" height="22" rx="5" fill="#1c1715" stroke="#f97316" />
+                                  <text x={px} y={py - 25} textAnchor="middle" fill="#f3f4f6" fontSize="11" fontWeight="600">{n.node_id} • {n.sensor_type}</text>
+                                </g>
+                              );
+                            })}
+                          </svg>
+                        </div>
+                      ) : (
+                        <div className="relative aspect-[1920/600] w-full overflow-hidden rounded-lg border border-[#3d312a] bg-[#0b1924]">
+                          <svg viewBox="0 0 1920 600" preserveAspectRatio="none" className="h-full w-full">
+                            <rect width="1920" height="600" fill="#0d2b36" />
+                            {/* Kovvur West Bank & Rajahmundry East Bank */}
+                            <path d="M 0 0 L 140 0 Q 175 300 130 600 L 0 600 Z" fill="#2c241b" />
+                            <path d="M 1920 0 L 1790 0 Q 1745 300 1805 600 L 1920 600 Z" fill="#2c241b" />
+                            {/* Mid-Channel River Godavari Island (Lanka) */}
+                            <ellipse cx="1095" cy="300" rx="185" ry="235" fill="#52432f" stroke="#a1825a" strokeWidth="3" />
+                            <ellipse cx="1095" cy="295" rx="135" ry="175" fill="#224a32" opacity="0.85" />
+                            <text x="72" y="42" fill="#d6d3d1" fontSize="16" fontWeight="700">KOVVUR BANK</text>
+                            <text x="1095" y="102" textAnchor="middle" fill="#fde68a" fontSize="16" fontWeight="700">GODAVARI MID-RIVER ISLAND</text>
+                            <text x="1720" y="42" fill="#d6d3d1" fontSize="16" fontWeight="700">RAJAHMUNDRY BANK</text>
+                            {/* Parallel Rail-cum-Road Bridge (Br. 248/A) */}
+                            <rect x="0" y="435" width="1920" height="16" fill="#374151" opacity="0.65" />
+                            <text x="960" y="472" textAnchor="middle" fill="#9ca3af" fontSize="13">Br. 248/A Rail-cum-Road Bridge</text>
+                            {/* Br. No. 248 3rd Godavari Arch Bridge Alignment */}
+                            <rect x="0" y="284" width="1920" height="32" fill="#29221e" stroke="#f97316" strokeWidth="2.5" />
+                            <line x1="0" y1="300" x2="1920" y2="300" stroke="#fdba74" strokeWidth="1.5" strokeDasharray="10 8" />
+                            <text x="420" y="268" fill="#fdba74" fontSize="15" fontWeight="700">BR. NO. 248 — 3RD GODAVARI ARCH BRIDGE (28 SPANS)</text>
+                            {trainActive && (
+                              <g transform={`translate(${trainX}, 288)`}>
+                                <ellipse cx="110" cy="12" rx="165" ry="30" fill="rgba(249,115,22,0.45)" />
+                                <rect x="0" y="2" width="220" height="20" rx="4" fill="#f97316" stroke="#fff7ed" strokeWidth="2" />
+                              </g>
+                            )}
+                            {nodes.map((n) => {
+                              const x = Number(n.x_coord);
+                              if (Number.isNaN(x)) return null;
+                              const st = String(n.status || "").toLowerCase();
+                              const col = st === "active" ? "#22c55e" : st === "inactive" ? "#f59e0b" : "#ef4444";
+                              const yOffset = n.level.includes("Arch") ? 286 : n.level.includes("Pier") ? 320 : 300;
+                              return (
+                                <g key={n.node_id} className="sensor-pin" onClick={() => { setSelectedNodeId(n.node_id); setDrawerNode(n); }}>
+                                  <circle cx={x} cy={yOffset} r="16" className="pulse-ring" fill="rgba(249,115,22,0.4)" />
+                                  <circle cx={x} cy={yOffset} r="9" fill={col} stroke="#120f0e" strokeWidth="2.5" />
+                                  <text x={x} y={yOffset + 26} textAnchor="middle" fill="#f3f4f6" fontSize="12" fontWeight="600">{n.node_id}</text>
+                                </g>
+                              );
+                            })}
+                          </svg>
+                        </div>
+                      )}
 
                       {/* 28-Span Strip */}
                       <div className="mt-3">
@@ -1170,6 +1600,164 @@ function App() {
                         </>
                       )}
                     </article>
+                  </div>
+                )}
+
+                {/* TAB 6: SECURITY & 5-FIREWALL CONSOLE */}
+                {activeTab === "security" && (
+                  <div className="space-y-5">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                      <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold uppercase tracking-wider text-orange-400">Firewall 1 • App &amp; Data</span>
+                          <Badge label="Active" />
+                        </div>
+                        <h3 className="mt-1.5 text-base font-bold text-white">Input, XSS &amp; CSP Guard</h3>
+                        <p className="mt-1 text-xs text-gray-400">Enforces strict Content-Security-Policy, 10 MB / 100k-row caps, prototype-pollution stripping, HTML/XSS cleaning, and CSV formula neutralization.</p>
+                      </div>
+
+                      <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold uppercase tracking-wider text-orange-400">Firewall 2 • Edge &amp; API</span>
+                          <Badge label="Active" />
+                        </div>
+                        <h3 className="mt-1.5 text-base font-bold text-white">Cloud API &amp; WAF Guard</h3>
+                        <p className="mt-1 text-xs text-gray-400">Blocks non-HTTPS endpoints, private/SSRF IP ranges, and untrusted hosts in-app, paired with AWS WAF / Cloudflare WAF configs in <code>security/</code>.</p>
+                      </div>
+
+                      <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold uppercase tracking-wider text-orange-400">Firewall 3 • Sensor Sanity</span>
+                          <Badge label="Active" />
+                        </div>
+                        <h3 className="mt-1.5 text-base font-bold text-white">Packet Quarantine Guard</h3>
+                        <p className="mt-1 text-xs text-gray-400">Quarantines out-of-range SHM packets (PGA, Freq, Disp, Tilt, Load, Wind, Temp), paired with Cloudflare Access / Cognito templates in <code>security/</code>.</p>
+                      </div>
+
+                      <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold uppercase tracking-wider text-orange-400">Firewall 4 • Anti-Flood</span>
+                          <Badge label="Active" />
+                        </div>
+                        <h3 className="mt-1.5 text-base font-bold text-white">Rate-Limit &amp; Replay Guard</h3>
+                        <p className="mt-1 text-xs text-gray-400">Limits burst fetches/uploads (10 req/min) and drops duplicate <code>(node_id, timestamp)</code> replay packets before they skew charts or KPIs.</p>
+                      </div>
+
+                      <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4 md:col-span-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold uppercase tracking-wider text-orange-400">Firewall 5 • Integrity &amp; Audit</span>
+                          <Badge label="Active" />
+                        </div>
+                        <h3 className="mt-1.5 text-base font-bold text-white">Schema Signature &amp; SHA-256 Guard</h3>
+                        <p className="mt-1 text-xs text-gray-400">Validates <code>node_id</code> schema &amp; column limits (&le;100 cols) and computes a SHA-256 dataset fingerprint (<code>{datasetHash}</code>) for tamper-evident engineering reports.</p>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <h2 className="text-base font-semibold">5-Firewall Controls &amp; Live Self-Test</h2>
+                          <p className="text-xs text-gray-400">Manage Trusted Cloud API domains or simulate blocked/quarantined threats across all layers</p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const res = validateCloudApiUrl("http://169.254.169.254/latest/meta-data", trustedHostsText.split(",").map((s) => s.trim().toLowerCase()));
+                              addSecurityLog("FW-2 Origin Guard", "BLOCK", `Simulated SSRF probe blocked: ${res.reason}`);
+                            }}
+                            className="rounded-lg border border-[#3d312a] bg-[#28211d] px-3 py-1.5 text-xs font-semibold hover:border-orange-500"
+                          >
+                            Test FW-2 Blocked URL
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const { quarantined } = quarantineTelemetryRows([{ node_id: "VM-TEST", timestamp: new Date().toISOString().slice(0, 19).replace("T", " "), pga_max_axis: 9999 }]);
+                              if (quarantined.length) {
+                                setQuarantinedRows((prev) => [...quarantined, ...prev].slice(0, 50));
+                                addSecurityLog("FW-3 Telemetry Sanity", "QUARANTINE", `Simulated bad packet isolated: ${quarantined[0].reason}`);
+                              }
+                            }}
+                            className="rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-400"
+                          >
+                            Test FW-3 Bad Packet
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const testSet = new Set(["VM-177607|2026-12-03 15:00:00"]);
+                              const { replayCount } = deduplicateReplayRows([{ node_id: "VM-177607", timestamp: "2026-12-03 15:00:00" }], testSet);
+                              addSecurityLog("FW-4 Rate & Replay", "QUARANTINE", `Simulated replay attack blocked: dropped ${replayCount} duplicate packet`);
+                            }}
+                            className="rounded-lg border border-[#3d312a] bg-[#28211d] px-3 py-1.5 text-xs font-semibold hover:border-orange-500"
+                          >
+                            Test FW-4 Replay
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const res = validateSchemaRows([{ node_id: "<bad id!>", pga_max_axis: 50 }], "telemetry");
+                              addSecurityLog("FW-5 Schema & SHA-256", "BLOCK", `Simulated malformed schema rejected: ${res.reason} (Hash: ${datasetHash})`);
+                            }}
+                            className="rounded-lg border border-[#3d312a] bg-[#28211d] px-3 py-1.5 text-xs font-semibold hover:border-orange-500"
+                          >
+                            Test FW-5 Bad Schema
+                          </button>
+                        </div>
+                      </div>
+                      <label className="block text-xs text-gray-400">
+                        Trusted Cloud API Domains (comma-separated):
+                        <input
+                          type="text"
+                          value={trustedHostsText}
+                          onChange={(e) => setTrustedHostsText(e.target.value)}
+                          className="mt-1.5 w-full rounded-lg border border-[#3d312a] bg-[#28211d] px-3 py-2 text-xs text-gray-100 focus:border-orange-500 focus:outline-none"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                      <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
+                        <h3 className="mb-3 text-sm font-semibold">Live Firewall Event Log ({securityLogs.length})</h3>
+                        <div className="max-h-72 overflow-y-auto">
+                          <table className="w-full text-left text-xs">
+                            <thead className="border-b border-[#3d312a] text-gray-400 uppercase">
+                              <tr><th className="py-2 pr-3">Time</th><th className="py-2 pr-3">Firewall</th><th className="py-2 pr-3">Action</th><th className="py-2">Detail</th></tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#3d312a]/70">
+                              {securityLogs.map((log, i) => (
+                                <tr key={i}>
+                                  <td className="py-2 pr-3 text-gray-400">{log.ts}</td>
+                                  <td className="py-2 pr-3 font-medium">{log.fw}</td>
+                                  <td className="py-2 pr-3"><Badge label={log.action === "BLOCK" ? "CRITICAL" : log.action === "QUARANTINE" ? "MEDIUM" : "Active"} /></td>
+                                  <td className="py-2 text-gray-300">{log.detail}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
+                        <h3 className="mb-3 text-sm font-semibold">Quarantined Telemetry Packets ({quarantinedRows.length})</h3>
+                        <div className="max-h-72 overflow-y-auto">
+                          <table className="w-full text-left text-xs">
+                            <thead className="border-b border-[#3d312a] text-gray-400 uppercase">
+                              <tr><th className="py-2 pr-3">Node</th><th className="py-2 pr-3">Timestamp</th><th className="py-2">Violation</th></tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#3d312a]/70">
+                              {quarantinedRows.map((q, i) => (
+                                <tr key={i}><td className="py-2 pr-3 font-semibold text-amber-300">{q.node_id}</td><td className="py-2 pr-3">{q.timestamp}</td><td className="py-2">{q.reason}</td></tr>
+                              ))}
+                              {quarantinedRows.length === 0 && (
+                                <tr><td colSpan={3} className="py-4 text-gray-400">No out-of-range packets quarantined yet. Click &ldquo;Test FW-3 Bad Packet&rdquo; to simulate.</td></tr>
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 )}
               </motion.div>

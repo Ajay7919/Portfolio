@@ -78,8 +78,13 @@ def draw_bridge(output_path: Path) -> None:
     draw.line([(0, WATER_Y), (WIDTH, WATER_Y)], fill=(56, 189, 248, 70), width=2)
 
     # Subtle water ripples
-    for rx, ry, rw in [(120, 495, 90), (410, 520, 110), (740, 500, 130), (1090, 530, 120), (1440, 498, 100), (1710, 525, 95)]:
+    for rx, ry, rw in [(120, 495, 90), (410, 520, 110), (740, 500, 130), (1440, 498, 100), (1710, 525, 95)]:
         draw.line([(rx, ry), (rx + rw, ry)], fill=(125, 211, 252, 40), width=2)
+
+    # Mid-channel Godavari river island (under Spans 11-16, matching satellite map)
+    draw.pieslice([915, 438, 1305, 560], start=180, end=360, fill=(68, 56, 42, 235), outline=(146, 115, 82, 160), width=2)
+    draw.pieslice([945, 444, 1275, 535], start=180, end=360, fill=(34, 84, 52, 200))
+    draw.line([(915, 468), (1305, 468)], fill=(56, 189, 248, 85), width=2)
 
     # Piers & Pier Caps (drawn behind deck)
     pier_xs = sorted({s[0] for s in SPANS} | {s[1] for s in SPANS})
@@ -143,6 +148,7 @@ def draw_bridge(output_path: Path) -> None:
         if label in ("S1", "S2", "S5", "S14", "S20", "S25"):
             draw.text((0.5 * (x0 + x1) - 10, 355), label, fill=(196, 181, 253, 180), font=small_font)
     draw.text((806, 430), "Pier P8", fill=(148, 163, 184, 195), font=small_font)
+    draw.text((1062, 474), "Mid-River Island", fill=(217, 249, 157, 200), font=small_font)
     draw.text((1772, 430), "Pier P25", fill=(148, 163, 184, 195), font=small_font)
 
     img.save(output_path, format="PNG")
