@@ -1,7 +1,7 @@
 alarm_id,timestamp,node_id,span,severity,rule_triggered,metric_value,threshold,status
-ALM-901,2026-11-25 15:00:00,VM-177627,1,CRITICAL,Heartbeat Timeout (>24h Offline),192.0,24.0,Open
-ALM-902,2026-11-25 15:00:00,VM-177628,1,CRITICAL,Heartbeat Timeout (>24h Offline),192.0,24.0,Open
-ALM-903,2026-12-02 03:00:00,VM-177789,2,INFO,Packet Latency > 12h (LoRa Retry),36.0,12.0,Acknowledged
-ALM-904,2026-12-03 10:00:00,VM-177541,2,MEDIUM,PGA Dynamic Peak > 250 mg,284.6,250.0,Resolved
-ALM-905,2026-12-03 14:00:00,VM-177607,14,HIGH,Modal Frequency Drift (-2.1 Hz vs Baseline),22.4,23.5,Open
-ALM-906,2026-12-03 14:30:00,LC-204108,14,LOW,Cable Axial Load Surge > 105 kN,109.4,105.0,Acknowledged
+ALM-901,2026-11-25 15:00:00,ACC-S01-D1,1,CRITICAL,Heartbeat Timeout (>24h Offline),192.0,24.0,Open
+ALM-902,2026-11-25 15:00:00,ACC-S01-H2,1,CRITICAL,Heartbeat Timeout (>24h Offline),192.0,24.0,Open
+ALM-903,2026-12-02 03:00:00,ACC-S02-D2,2,INFO,Packet Latency > 12h (LoRa Retry),36.0,12.0,Acknowledged
+ALM-904,2026-12-03 10:00:00,ACC-S02-H1,2,MEDIUM,PGA Dynamic Peak > 250 mg,284.6,250.0,Resolved
+ALM-905,2026-12-03 14:00:00,ARB-S14-1,14,HIGH,Modal Frequency Drift (-2.1 Hz vs Baseline),22.4,23.5,Open
+ALM-906,2026-12-03 14:30:00,LC-S14-2,14,LOW,Cable Axial Load Surge > 105 kN,109.4,105.0,Acknowledged

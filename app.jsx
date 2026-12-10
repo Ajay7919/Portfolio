@@ -391,6 +391,370 @@ function EChartBox({ option, height = 300 }) {
   return <div ref={ref} style={{ width: "100%", height: `${height}px` }} />;
 }
 
+/* ---------- 3D WebGL Godavari Bridge + Express Train (Three.js) ---------- */
+function Bridge3DView({ nodes, trainActive, onSelectNode }) {
+  const mountRef = useRef(null);
+  const trainActiveRef = useRef(trainActive);
+  const followTrainRef = useRef(false);
+  const onSelectNodeRef = useRef(onSelectNode);
+  const trainPosXRef = useRef(-36);
+  const [followTrain, setFollowTrain] = useState(false);
+  const cameraRef = useRef(null);
+  const controlsRef = useRef(null);
+  const hudRef = useRef(null);
+
+  useEffect(() => { trainActiveRef.current = trainActive; }, [trainActive]);
+  useEffect(() => { followTrainRef.current = followTrain; }, [followTrain]);
+  useEffect(() => { onSelectNodeRef.current = onSelectNode; }, [onSelectNode]);
+
+  useEffect(() => {
+    const container = mountRef.current;
+    if (!container || !window.THREE) return;
+    const THREE = window.THREE;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0c0a09);
+    scene.fog = new THREE.FogExp2(0x0c0a09, 0.0024);
+
+    const width = container.clientWidth || 1000;
+    const height = container.clientHeight || 380;
+    const camera = new THREE.PerspectiveCamera(45, width / height, 0.5, 1000);
+    cameraRef.current = camera;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(width, height);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    container.innerHTML = "";
+    container.appendChild(renderer.domElement);
+
+    const camState = { theta: -0.45, phi: 1.18, radius: 105, tx: 0, ty: 6, dragging: false, lx: 0, ly: 0 };
+    controlsRef.current = camState;
+    const syncCamera = () => {
+      const sinP = Math.sin(camState.phi);
+      camera.position.set(
+        camState.tx + camState.radius * sinP * Math.sin(camState.theta),
+        camState.ty + camState.radius * Math.cos(camState.phi),
+        camState.radius * sinP * Math.cos(camState.theta)
+      );
+      camera.lookAt(camState.tx, camState.ty, 0);
+    };
+    syncCamera();
+
+    const dom = renderer.domElement;
+    const onDown = (e) => { camState.dragging = true; camState.lx = e.clientX; camState.ly = e.clientY; };
+    const onMove = (e) => {
+      if (!camState.dragging) return;
+      camState.theta -= (e.clientX - camState.lx) * 0.007;
+      camState.phi = Math.max(0.25, Math.min(Math.PI / 2 - 0.04, camState.phi - (e.clientY - camState.ly) * 0.006));
+      camState.lx = e.clientX; camState.ly = e.clientY;
+    };
+    const onUp = () => { camState.dragging = false; };
+    const onWheel = (e) => { e.preventDefault(); camState.radius = Math.max(24, Math.min(240, camState.radius + e.deltaY * 0.08)); };
+    dom.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    dom.addEventListener("wheel", onWheel, { passive: false });
+
+    // Lighting
+    scene.add(new THREE.HemisphereLight(0xfdba74, 0x1c1917, 0.75));
+    const dirLight = new THREE.DirectionalLight(0xfff7ed, 1.15);
+    dirLight.position.set(60, 90, 50);
+    scene.add(dirLight);
+    const rimLight = new THREE.DirectionalLight(0xf97316, 0.55);
+    rimLight.position.set(-80, 40, -50);
+    scene.add(rimLight);
+
+    // River Godavari Water
+    const water = new THREE.Mesh(
+      new THREE.PlaneGeometry(460, 260),
+      new THREE.MeshStandardMaterial({ color: 0x0b2a36, roughness: 0.28, metalness: 0.45 })
+    );
+    water.rotation.x = -Math.PI / 2;
+    water.position.y = -4.5;
+    scene.add(water);
+
+    // Kovvur & Rajahmundry Banks
+    const bankMat = new THREE.MeshStandardMaterial({ color: 0x2b221a, roughness: 0.9 });
+    const leftBank = new THREE.Mesh(new THREE.BoxGeometry(55, 8, 220), bankMat);
+    leftBank.position.set(-195, -2.5, 0);
+    scene.add(leftBank);
+    const rightBank = new THREE.Mesh(new THREE.BoxGeometry(55, 8, 220), bankMat);
+    rightBank.position.set(195, -2.5, 0);
+    scene.add(rightBank);
+
+    // Godavari Mid-River Island (Spans 11-16)
+    const islandSand = new THREE.Mesh(
+      new THREE.CylinderGeometry(24, 30, 5.2, 32),
+      new THREE.MeshStandardMaterial({ color: 0x574631, roughness: 0.95 })
+    );
+    islandSand.scale.set(1.2, 1, 2.2);
+    islandSand.position.set(-14, -3.5, 0);
+    scene.add(islandSand);
+    const islandGreen = new THREE.Mesh(
+      new THREE.CylinderGeometry(17, 21, 5.6, 28),
+      new THREE.MeshStandardMaterial({ color: 0x224a32, roughness: 0.9 })
+    );
+    islandGreen.scale.set(1.15, 1, 1.9);
+    islandGreen.position.set(-14, -3.2, 0);
+    scene.add(islandGreen);
+
+    // 28 Bowstring Arch Spans
+    const spanLen = 12;
+    const totalLen = 28 * spanLen;
+    const startX = -totalLen / 2;
+    const deckMat = new THREE.MeshStandardMaterial({ color: 0x38302b, roughness: 0.7 });
+    const pierMat = new THREE.MeshStandardMaterial({ color: 0x4b423c, roughness: 0.8 });
+    const archMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0x7c2d12, emissiveIntensity: 0.35, roughness: 0.35, metalness: 0.4 });
+    const hangerMat = new THREE.MeshStandardMaterial({ color: 0xfdba74, roughness: 0.4, metalness: 0.6 });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 });
+
+    // Continuous Deck & Steel Rails
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(totalLen + 16, 1.1, 4.8), deckMat);
+    deck.position.set(0, 2.5, 0);
+    scene.add(deck);
+    [-0.75, 0.75].forEach((rz) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(totalLen + 16, 0.25, 0.16), railMat);
+      rail.position.set(0, 3.15, rz);
+      scene.add(rail);
+    });
+
+    const hangerGeo = new THREE.CylinderGeometry(0.05, 0.05, 1, 6);
+    const pierGeo = new THREE.BoxGeometry(1.4, 8, 4.4);
+    const capGeo = new THREE.BoxGeometry(2.1, 0.7, 5.1);
+
+    for (let s = 0; s <= 28; s++) {
+      const px = startX + s * spanLen;
+      const pier = new THREE.Mesh(pierGeo, pierMat);
+      pier.position.set(px, -1.8, 0);
+      scene.add(pier);
+      const cap = new THREE.Mesh(capGeo, pierMat);
+      cap.position.set(px, 1.9, 0);
+      scene.add(cap);
+
+      if (s < 28) {
+        const sx0 = px;
+        const sx1 = px + spanLen;
+        const midX = (sx0 + sx1) / 2;
+        [-2.05, 2.05].forEach((az) => {
+          const curve = new THREE.QuadraticBezierCurve3(
+            new THREE.Vector3(sx0 + 0.3, 3.0, az),
+            new THREE.Vector3(midX, 13.5, az),
+            new THREE.Vector3(sx1 - 0.3, 3.0, az)
+          );
+          const archMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.22, 6, false), archMat);
+          scene.add(archMesh);
+        });
+        for (let h = 1; h <= 6; h++) {
+          const hx = sx0 + (spanLen * h) / 7;
+          const t = (hx - midX) / (spanLen / 2);
+          const archY = 3.0 + 5.25 * (1 - t * t);
+          const hLen = Math.max(0.5, archY - 3.0);
+          [-2.05, 2.05].forEach((az) => {
+            const hg = new THREE.Mesh(hangerGeo, hangerMat);
+            hg.scale.set(1, hLen, 1);
+            hg.position.set(hx, 3.0 + hLen / 2, az);
+            scene.add(hg);
+          });
+        }
+      }
+    }
+
+    // 265 3D Sensor Pins
+    const pinGeo = new THREE.SphereGeometry(0.28, 10, 10);
+    const matActive = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+    const matInactive = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+    const matCritical = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    const sensorMeshes = [];
+
+    nodes.forEach((n) => {
+      const wx = ((Number(n.x_coord) - 60) / 1800) * totalLen + startX;
+      const lvl = String(n.level || "");
+      const wy = lvl.includes("Arch") ? 7.6 : lvl.includes("Hanger") ? 5.2 : lvl.includes("Pier") ? 2.0 : 3.4;
+      const wz = lvl.includes("3C") || lvl.includes("4D") || lvl.includes("5C") || lvl.includes("2B") ? -2.05 : lvl.includes("Hanger") || lvl.includes("Arch") ? 2.05 : 0;
+      const st = String(n.status || "").toLowerCase();
+      const mat = st === "active" ? matActive : st === "inactive" ? matInactive : matCritical;
+      const mesh = new THREE.Mesh(pinGeo, mat);
+      mesh.position.set(wx, wy, wz);
+      mesh.userData = { node: n };
+      scene.add(mesh);
+      sensorMeshes.push(mesh);
+    });
+
+    // Detailed 3D Indian Railways Express Train (WDP-4/WAP-7 Loco + 5 Coaches + Headlight + Load Glow)
+    const trainGroup = new THREE.Group();
+    const locoBodyMat = new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.45, roughness: 0.3 });
+    const cabMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.25 });
+    const coachMat = new THREE.MeshStandardMaterial({ color: 0xea580c, metalness: 0.35, roughness: 0.35 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.6, roughness: 0.3 });
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.3 });
+
+    // Locomotive
+    const loco = new THREE.Group();
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.35, 2.0), locoBodyMat);
+    chassis.position.set(0, 1.05, 0);
+    loco.add(chassis);
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.05, 1.9), cabMat);
+    nose.position.set(3.9, 0.9, 0);
+    loco.add(nose);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.22, 1.85), roofMat);
+    roof.position.set(0, 1.82, 0);
+    loco.add(roof);
+    const windShield = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.45, 1.5), new THREE.MeshBasicMaterial({ color: 0xbae6fd }));
+    windShield.position.set(3.62, 1.35, 0);
+    loco.add(windShield);
+    // Headlight & Beam Cone
+    const beam = new THREE.Mesh(
+      new THREE.ConeGeometry(2.6, 12, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
+    );
+    beam.rotation.z = Math.PI / 2;
+    beam.position.set(10.5, 1.0, 0);
+    loco.add(beam);
+    // Bogie wheels
+    [-2.4, -1.4, 1.4, 2.4].forEach((wx) => {
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 2.15, 12), wheelMat);
+      w.rotation.x = Math.PI / 2;
+      w.position.set(wx, 0.34, 0);
+      loco.add(w);
+    });
+    loco.position.set(18, 3.2, 0);
+    trainGroup.add(loco);
+
+    // 5 Articulated Coaches
+    for (let c = 0; c < 5; c++) {
+      const coach = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(6.4, 1.3, 1.95), coachMat);
+      body.position.set(0, 1.02, 0);
+      coach.add(body);
+      const cRoof = new THREE.Mesh(new THREE.BoxGeometry(6.3, 0.2, 1.85), roofMat);
+      cRoof.position.set(0, 1.75, 0);
+      coach.add(cRoof);
+      const winStrip = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.35, 1.98), cabMat);
+      winStrip.position.set(0, 1.2, 0);
+      coach.add(winStrip);
+      [-2.1, 2.1].forEach((wx) => {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 2.1, 10), wheelMat);
+        w.rotation.x = Math.PI / 2;
+        w.position.set(wx, 0.32, 0);
+        coach.add(w);
+      });
+      coach.position.set(10.6 - c * 6.9, 3.2, 0);
+      trainGroup.add(coach);
+    }
+
+    // Dynamic Load Glow Ring under Train
+    const loadRing = new THREE.Mesh(
+      new THREE.RingGeometry(2.5, 14, 32),
+      new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.3, side: THREE.DoubleSide })
+    );
+    loadRing.rotation.x = -Math.PI / 2;
+    loadRing.position.set(4, 3.22, 0);
+    trainGroup.add(loadRing);
+
+    trainGroup.position.x = trainPosXRef.current;
+    scene.add(trainGroup);
+
+    // Click picking for 3D sensors
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const onClick = (evt) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((evt.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((evt.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(sensorMeshes);
+      if (hits.length && onSelectNodeRef.current) onSelectNodeRef.current(hits[0].object.userData.node);
+    };
+    renderer.domElement.addEventListener("click", onClick);
+
+    const onResize = () => {
+      if (!container) return;
+      const w = container.clientWidth || 1000;
+      const h = container.clientHeight || 380;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    };
+    window.addEventListener("resize", onResize);
+
+    let last = performance.now();
+    let ticks = 0;
+    const tick3D = () => {
+      ticks++;
+      const now = performance.now();
+      const dt = Math.max(0.016, Math.min(0.05, (now - last) / 1000));
+      last = now;
+      if (trainActiveRef.current) {
+        trainGroup.visible = true;
+        trainGroup.position.x += dt * 28;
+        if (trainGroup.position.x > -startX + 35) trainGroup.position.x = startX - 35;
+        trainPosXRef.current = trainGroup.position.x;
+        loadRing.material.opacity = 0.22 + 0.14 * Math.sin(now * 0.008);
+        if (followTrainRef.current) {
+          camState.tx += ((trainGroup.position.x + 8) - camState.tx) * 0.12;
+          camState.radius += (42 - camState.radius) * 0.08;
+        }
+        if (hudRef.current) {
+          const spanIdx = Math.max(1, Math.min(28, Math.floor((trainGroup.position.x + 18 - startX) / spanLen) + 1));
+          hudRef.current.textContent = `• Train Span ${spanIdx}/28 (x=${trainGroup.position.x.toFixed(1)})`;
+        }
+      } else {
+        trainGroup.visible = false;
+        if (hudRef.current) hudRef.current.textContent = "";
+      }
+      syncCamera();
+      renderer.render(scene, camera);
+    };
+    tick3D();
+    const timer3D = setInterval(tick3D, 33);
+
+    return () => {
+      clearInterval(timer3D);
+      window.removeEventListener("resize", onResize);
+      dom.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      dom.removeEventListener("wheel", onWheel);
+      renderer.domElement.removeEventListener("click", onClick);
+      renderer.dispose();
+    };
+  }, [nodes]);
+
+  const resetCamera = () => {
+    setFollowTrain(false);
+    if (controlsRef.current) {
+      controlsRef.current.theta = -0.45;
+      controlsRef.current.phi = 1.18;
+      controlsRef.current.radius = 105;
+      controlsRef.current.tx = 0;
+      controlsRef.current.ty = 6;
+    }
+  };
+
+  return (
+    <div className="relative h-[400px] w-full overflow-hidden rounded-lg border border-[#3d312a] bg-[#0c0a09]">
+      <div ref={mountRef} className="h-full w-full" />
+      <div className="absolute left-3 top-3 flex flex-wrap items-center gap-2 rounded-lg border border-[#3d312a] bg-[#120f0e]/85 px-3 py-1.5 text-[11px] text-gray-200 backdrop-blur">
+        <span className="font-semibold text-orange-400">3D WebGL Twin ({nodes.length} Sensors)</span>
+        <span ref={hudRef} className="font-semibold text-emerald-300" />
+        <span className="text-gray-400">• Drag to Orbit • Scroll to Zoom • Click any 3D pin</span>
+      </div>
+      <div className="absolute right-3 top-3 flex gap-2">
+        <button
+          type="button"
+          onClick={() => setFollowTrain((v) => !v)}
+          className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold backdrop-blur ${followTrain ? "border-orange-400 bg-orange-500 text-white" : "border-[#3d312a] bg-[#120f0e]/85 text-gray-200 hover:border-orange-500"}`}
+        >
+          {followTrain ? "Follow Train: ON" : "Follow Train: OFF"}
+        </button>
+        <button type="button" onClick={resetCamera} className="rounded-lg border border-[#3d312a] bg-[#120f0e]/85 px-2.5 py-1 text-[11px] font-semibold text-gray-200 backdrop-blur hover:border-orange-500">
+          Reset Camera
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /* ---------- Main App ---------- */
 function App() {
   const [loading, setLoading] = useState(true);
@@ -412,7 +776,7 @@ function App() {
   const [statusText, setStatusText] = useState("Loading dataset…");
   const [projectTitle, setProjectTitle] = useState("Godavari Arch Bridge (Br. No. 248)");
   const [apiUrl, setApiUrl] = useState("https://q04qlqcydj.execute-api.eu-north-1.amazonaws.com/telemetry");
-  const [twinMode, setTwinMode] = useState("full");
+  const [twinMode, setTwinMode] = useState("3d");
   const [zoomSpan, setZoomSpan] = useState(14);
   const [trainActive, setTrainActive] = useState(false);
   const [trainX, setTrainX] = useState(-240);
@@ -465,9 +829,9 @@ function App() {
     let nRows = EMBEDDED_NODES, tRows = [], aRows = EMBEDDED_ALARMS;
     try {
       const [nRes, tRes, aRes] = await Promise.all([
-        fetch("Nodes_Metadata.csv"),
-        fetch("Sensor_Telemetry.csv"),
-        fetch("Alarms_Log.csv"),
+        fetch("Nodes_Metadata.csv?v=265"),
+        fetch("Sensor_Telemetry.csv?v=265"),
+        fetch("Alarms_Log.csv?v=265"),
       ]);
       if (!nRes.ok || !tRes.ok || !aRes.ok) throw new Error("Fetch failed");
       nRows = parseCSV(await nRes.text());
@@ -526,26 +890,29 @@ function App() {
     return () => clearInterval(id);
   }, [liveStreaming, trainActive, nodes]);
 
-  // Smooth GPU-friendly Train Passage Animation across Bridge Deck
+  // Smooth 2D Train Passage Animation (only needed when viewing 2D modes; 3D mode animates directly in Three.js)
   useEffect(() => {
-    if (!trainActive) { trainXRef.current = -240; setTrainX(-240); return; }
+    if (!trainActive || twinMode === "3d") { trainXRef.current = -240; return; }
     const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (prefersReduced) { trainXRef.current = 960; setTrainX(960); return; }
     let raf = 0;
-    let last = performance.now();
+    let last = 0;
+    let lastReactUpdate = 0;
     const step = (now) => {
-      const dt = (now - last) / 1000;
-      last = now;
-      setTrainX((prev) => {
-        const next = prev > 2140 ? -240 : prev + dt * 240;
-        trainXRef.current = next;
-        return next;
-      });
+      if (!last) last = now;
+      const dt = Math.max(0.016, Math.min(0.05, ((now || performance.now()) - last) / 1000));
+      last = now || performance.now();
+      const next = trainXRef.current > 2140 ? -240 : trainXRef.current + dt * 240;
+      trainXRef.current = next;
+      if (now - lastReactUpdate > 50) {
+        lastReactUpdate = now;
+        setTrainX(next);
+      }
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [trainActive]);
+  }, [trainActive, twinMode]);
 
   // Continuous AWS Cloud Platform Polling (every 5s when Cloud Auto-Sync is ON)
   useEffect(() => {
@@ -1059,6 +1426,13 @@ function App() {
                           <div className="inline-flex rounded-lg border border-[#3d312a] bg-[#120f0e] p-0.5">
                             <button
                               type="button"
+                              onClick={() => setTwinMode("3d")}
+                              className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${twinMode === "3d" ? "bg-orange-500 text-white" : "text-gray-300 hover:text-white"}`}
+                            >
+                              3D Bridge Twin
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => setTwinMode("full")}
                               className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${twinMode === "full" ? "bg-orange-500 text-white" : "text-gray-300 hover:text-white"}`}
                             >
@@ -1081,7 +1455,7 @@ function App() {
                           </div>
                           {twinMode === "zoom" && (
                             <select value={zoomSpan} onChange={(e) => setZoomSpan(Number(e.target.value))} className="rounded-lg border border-[#3d312a] bg-[#28211d] px-2 py-1 text-xs text-gray-100">
-                              {[1, 2, 5, 8, 10, 14, 20, 25].map((sp) => <option key={sp} value={sp}>Span {sp}</option>)}
+                              {Array.from({ length: 28 }, (_, i) => i + 1).map((sp) => <option key={sp} value={sp}>Span {sp}</option>)}
                             </select>
                           )}
                           <button
@@ -1107,7 +1481,13 @@ function App() {
                         </div>
                       </div>
 
-                      {twinMode === "full" ? (
+                      {twinMode === "3d" ? (
+                        <Bridge3DView
+                          nodes={filteredNodes}
+                          trainActive={trainActive}
+                          onSelectNode={(n) => { setSelectedSpan(null); setSelectedNodeId(n.node_id); setDrawerNode(n); }}
+                        />
+                      ) : twinMode === "full" ? (
                         <div className="relative aspect-[1920/600] w-full overflow-hidden rounded-lg border border-[#3d312a] bg-[#0e0c14]">
                           <img src="godavari_bridge_bg.png?v=3" alt="Godavari Arch Bridge Elevation" className="h-full w-full object-fill" />
                           <svg viewBox="0 0 1920 600" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
@@ -1146,10 +1526,12 @@ function App() {
                                   onClick={() => { setSelectedSpan(null); setSelectedNodeId(n.node_id); setDrawerNode(n); }}
                                 >
                                   {(st !== "inactive" || nearTrain) && (
-                                    <circle cx={x} cy={y} r={nearTrain ? 26 : isSelected ? 22 : 16} className="pulse-ring" fill={nearTrain ? "rgba(249,115,22,0.55)" : st === "critical" ? "rgba(239,68,68,0.45)" : "rgba(34,197,94,0.35)"} />
+                                    <circle cx={x} cy={y} r={nearTrain ? 16 : isSelected ? 13 : 9} className="pulse-ring" fill={nearTrain ? "rgba(249,115,22,0.55)" : st === "critical" ? "rgba(239,68,68,0.45)" : "rgba(34,197,94,0.28)"} />
                                   )}
-                                  <circle cx={x} cy={y} r={nearTrain ? 13 : 11} fill={color} stroke="#120f0e" strokeWidth="3" />
-                                  <text x={x} y={below ? y + 26 : y - 18} textAnchor="middle" fill="#e5e7eb" fontSize="15" fontWeight="600">{n.node_id}</text>
+                                  <circle cx={x} cy={y} r={nearTrain ? 8 : 5.5} fill={color} stroke="#120f0e" strokeWidth="1.5" />
+                                  {(st !== "active" || selectedNodeId === n.node_id || hoveredPin?.node_id === n.node_id) && (
+                                    <text x={x} y={below ? y + 18 : y - 12} textAnchor="middle" fill="#e5e7eb" fontSize="12" fontWeight="600">{n.node_id}</text>
+                                  )}
                                 </g>
                               );
                             })}
@@ -1251,9 +1633,10 @@ function App() {
                               const yOffset = n.level.includes("Arch") ? 286 : n.level.includes("Pier") ? 320 : 300;
                               return (
                                 <g key={n.node_id} className="sensor-pin" onClick={() => { setSelectedNodeId(n.node_id); setDrawerNode(n); }}>
-                                  <circle cx={x} cy={yOffset} r="16" className="pulse-ring" fill="rgba(249,115,22,0.4)" />
-                                  <circle cx={x} cy={yOffset} r="9" fill={col} stroke="#120f0e" strokeWidth="2.5" />
-                                  <text x={x} y={yOffset + 26} textAnchor="middle" fill="#f3f4f6" fontSize="12" fontWeight="600">{n.node_id}</text>
+                                  <circle cx={x} cy={yOffset} r="5.5" fill={col} stroke="#120f0e" strokeWidth="1.5" />
+                                  {(st !== "active" || selectedNodeId === n.node_id) && (
+                                    <text x={x} y={yOffset + 18} textAnchor="middle" fill="#f3f4f6" fontSize="11" fontWeight="600">{n.node_id}</text>
+                                  )}
                                 </g>
                               );
                             })}

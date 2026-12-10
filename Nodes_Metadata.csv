@@ -1,15 +1,266 @@
 node_id,channel_id,sensor_type,span,pier_dist_m,level,gateway,firmware,status,x_coord,y_coord,last_seen_offset_hrs
-VM-177627,ls-177627hw-pga-1,Vibration,1,12.4,Arch Crown,Gateway-1,3.15,Critical,140,210,192
-VM-177628,ls-177628hw-pga-1,Vibration,1,48.5,Deck 0.50L,Gateway-1,3.15,Critical,185,340,192
-VM-177541,ls-177541hw-pga-1,Vibration,2,48.8,Hanger 12,Gateway-2,3.15,Active,330,270,0
-VM-177765,ls-177765hw-pga-1,Vibration,2,72.0,Hanger 18,Gateway-2,3.15,Active,390,270,0
-VM-177789,ls-177789hw-pga-1,Vibration,2,85.2,Deck 0.75L,Gateway-2,3.15,Inactive,430,340,36
-VM-177793,ls-177793hw-pga-1,Vibration,5,49.0,Arch Crown,Gateway-3 (Span 10 Repeater),3.15,Active,610,195,0
-VM-177607,ls-177607hw-pga-1,Vibration,14,48.7,Arch Crown,Gateway-5 (Span 20 Main),3.15,Active,1150,195,0
-DS-199115,ls-199115vw-disp-1,Displacement,2,0.3,Expansion Joint P2,Gateway-2,3.14,Active,255,340,0
-DS-199210,ls-199210vw-disp-2,Displacement,20,24.3,Bearing P20,Gateway-5 (Span 20 Main),3.14,Active,1520,352,0
-TL-188201,ls-188201hw-tlt-1,Tilt,8,0.0,Pier Cap P8,Gateway-3 (Span 10 Repeater),3.12,Active,820,410,0
-TL-188209,ls-188209hw-tlt-1,Tilt,25,97.5,Pier Cap P25,Gateway-5 (Span 20 Main),3.12,Active,1790,410,0
-LC-204101,adc-204101-load-1,Load Cell,2,32.0,Hanger Cable C4,Bridge Things IoT (4G),2.08,Active,295,292,0
-LC-204108,adc-204108-load-2,Load Cell,14,64.5,Hanger Cable C16,Bridge Things IoT (4G),2.08,Active,1180,285,0
-WS-500101,maximet-500-env-1,Weather,10,48.0,Deck Weather Pole,Gateway-3 (Span 10 Repeater),4.02,Active,960,318,0
+ACC-S01-D1,ls-s01-deck-1,Vibration,1,22.9,Deck 0.25L,Gateway-1,3.15,Critical,76.1,340,192
+ACC-S01-D2,ls-s01-deck-2,Vibration,1,68.8,Deck 0.75L,Gateway-1,3.15,Active,108.2,340,0
+ACC-S01-H1,ls-s01-hng-1,Vibration,1,38.5,Hanger 5A,Gateway-1,3.15,Active,87.0,268,0
+ACC-S01-H2,ls-s01-hng-2,Vibration,1,53.2,Hanger 5C,Gateway-1,3.15,Critical,97.3,268,192
+LC-S01-1,adc-s01-lc-1,Load Cell,1,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,79.3,292,0
+LC-S01-2,adc-s01-lc-2,Load Cell,1,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,84.4,292,0
+LC-S01-3,adc-s01-lc-3,Load Cell,1,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,99.9,292,0
+LC-S01-4,adc-s01-lc-4,Load Cell,1,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,105.0,292,0
+TL-P01,ls-p01-tlt-1,Tilt,1,0.0,Pier Cap P1,Gateway-1,3.12,Active,60.0,410,0
+ACC-S02-D1,ls-s02-deck-1,Vibration,2,22.9,Deck 0.25L,Gateway-1,3.15,Active,140.4,340,0
+ACC-S02-D2,ls-s02-deck-2,Vibration,2,68.8,Deck 0.75L,Gateway-1,3.15,Inactive,172.5,340,36
+ACC-S02-H1,ls-s02-hng-1,Vibration,2,38.5,Hanger 5A,Gateway-1,3.15,Active,151.3,268,0
+ACC-S02-H2,ls-s02-hng-2,Vibration,2,53.2,Hanger 5C,Gateway-1,3.15,Active,161.6,268,0
+LC-S02-1,adc-s02-lc-1,Load Cell,2,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,143.6,292,0
+LC-S02-2,adc-s02-lc-2,Load Cell,2,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,148.7,292,0
+LC-S02-3,adc-s02-lc-3,Load Cell,2,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,164.1,292,0
+LC-S02-4,adc-s02-lc-4,Load Cell,2,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,169.3,292,0
+TL-P02,ls-p02-tlt-1,Tilt,2,0.0,Pier Cap P2,Gateway-1,3.12,Active,124.3,410,0
+ARB-S02-1,ls-s02-arch-1,Vibration,2,25.7,Arch Rib 2A,Gateway-1,3.15,Active,142.3,212,0
+ARB-S02-2,ls-s02-arch-2,Vibration,2,66.1,Arch Rib 2B,Gateway-1,3.15,Active,170.6,212,0
+DS-S02-1,ls-s02-disp-1,Displacement,2,1.8,Expansion Joint P2,Gateway-1,3.14,Active,125.6,352,0
+DS-S02-2,ls-s02-disp-2,Displacement,2,89.9,Bearing P3,Gateway-1,3.14,Active,187.3,352,0
+ACC-S03-D1,ls-s03-deck-1,Vibration,3,22.9,Deck 0.25L,Gateway-1,3.15,Active,204.6,340,0
+ACC-S03-D2,ls-s03-deck-2,Vibration,3,68.8,Deck 0.75L,Gateway-1,3.15,Active,236.8,340,0
+ACC-S03-H1,ls-s03-hng-1,Vibration,3,38.5,Hanger 5A,Gateway-1,3.15,Active,215.6,268,0
+ACC-S03-H2,ls-s03-hng-2,Vibration,3,53.2,Hanger 5C,Gateway-1,3.15,Active,225.9,268,0
+LC-S03-1,adc-s03-lc-1,Load Cell,3,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,207.9,292,0
+LC-S03-2,adc-s03-lc-2,Load Cell,3,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,213.0,292,0
+LC-S03-3,adc-s03-lc-3,Load Cell,3,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,228.4,292,0
+LC-S03-4,adc-s03-lc-4,Load Cell,3,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,233.6,292,0
+TL-P03,ls-p03-tlt-1,Tilt,3,0.0,Pier Cap P3,Gateway-1,3.12,Active,188.6,410,0
+ACC-S04-D1,ls-s04-deck-1,Vibration,4,22.9,Deck 0.25L,Gateway-1,3.15,Active,268.9,340,0
+ACC-S04-D2,ls-s04-deck-2,Vibration,4,68.8,Deck 0.75L,Gateway-1,3.15,Active,301.1,340,0
+ACC-S04-H1,ls-s04-hng-1,Vibration,4,38.5,Hanger 5A,Gateway-1,3.15,Active,279.9,268,0
+ACC-S04-H2,ls-s04-hng-2,Vibration,4,53.2,Hanger 5C,Gateway-1,3.15,Active,290.1,268,0
+LC-S04-1,adc-s04-lc-1,Load Cell,4,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,272.1,292,0
+LC-S04-2,adc-s04-lc-2,Load Cell,4,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,277.3,292,0
+LC-S04-3,adc-s04-lc-3,Load Cell,4,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,292.7,292,0
+LC-S04-4,adc-s04-lc-4,Load Cell,4,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,297.9,292,0
+TL-P04,ls-p04-tlt-1,Tilt,4,0.0,Pier Cap P4,Gateway-1,3.12,Active,252.9,410,0
+ACC-S05-D1,ls-s05-deck-1,Vibration,5,22.9,Deck 0.25L,Gateway-2,3.15,Active,333.2,340,0
+ACC-S05-D2,ls-s05-deck-2,Vibration,5,68.8,Deck 0.75L,Gateway-2,3.15,Active,365.4,340,0
+ACC-S05-H1,ls-s05-hng-1,Vibration,5,38.5,Hanger 5A,Gateway-2,3.15,Active,344.1,268,0
+ACC-S05-H2,ls-s05-hng-2,Vibration,5,53.2,Hanger 5C,Gateway-2,3.15,Active,354.4,268,0
+LC-S05-1,adc-s05-lc-1,Load Cell,5,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,336.4,292,0
+LC-S05-2,adc-s05-lc-2,Load Cell,5,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,341.6,292,0
+LC-S05-3,adc-s05-lc-3,Load Cell,5,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,357.0,292,0
+LC-S05-4,adc-s05-lc-4,Load Cell,5,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,362.1,292,0
+TL-P05,ls-p05-tlt-1,Tilt,5,0.0,Pier Cap P5,Gateway-2,3.12,Active,317.1,410,0
+ACC-S06-D1,ls-s06-deck-1,Vibration,6,22.9,Deck 0.25L,Gateway-2,3.15,Active,397.5,340,0
+ACC-S06-D2,ls-s06-deck-2,Vibration,6,68.8,Deck 0.75L,Gateway-2,3.15,Active,429.6,340,0
+ACC-S06-H1,ls-s06-hng-1,Vibration,6,38.5,Hanger 5A,Gateway-2,3.15,Active,408.4,268,0
+ACC-S06-H2,ls-s06-hng-2,Vibration,6,53.2,Hanger 5C,Gateway-2,3.15,Active,418.7,268,0
+LC-S06-1,adc-s06-lc-1,Load Cell,6,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,400.7,292,0
+LC-S06-2,adc-s06-lc-2,Load Cell,6,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,405.9,292,0
+LC-S06-3,adc-s06-lc-3,Load Cell,6,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,421.3,292,0
+LC-S06-4,adc-s06-lc-4,Load Cell,6,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,426.4,292,0
+TL-P06,ls-p06-tlt-1,Tilt,6,0.0,Pier Cap P6,Gateway-2,3.12,Active,381.4,410,0
+ACC-S07-D1,ls-s07-deck-1,Vibration,7,22.9,Deck 0.25L,Gateway-2,3.15,Active,461.8,340,0
+ACC-S07-D2,ls-s07-deck-2,Vibration,7,68.8,Deck 0.75L,Gateway-2,3.15,Active,493.9,340,0
+ACC-S07-H1,ls-s07-hng-1,Vibration,7,38.5,Hanger 5A,Gateway-2,3.15,Active,472.7,268,0
+ACC-S07-H2,ls-s07-hng-2,Vibration,7,53.2,Hanger 5C,Gateway-2,3.15,Active,483.0,268,0
+LC-S07-1,adc-s07-lc-1,Load Cell,7,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,465.0,292,0
+LC-S07-2,adc-s07-lc-2,Load Cell,7,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,470.1,292,0
+LC-S07-3,adc-s07-lc-3,Load Cell,7,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,485.6,292,0
+LC-S07-4,adc-s07-lc-4,Load Cell,7,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,490.7,292,0
+TL-P07,ls-p07-tlt-1,Tilt,7,0.0,Pier Cap P7,Gateway-2,3.12,Active,445.7,410,0
+ACC-S08-D1,ls-s08-deck-1,Vibration,8,22.9,Deck 0.25L,Gateway-2,3.15,Active,526.1,340,0
+ACC-S08-D2,ls-s08-deck-2,Vibration,8,68.8,Deck 0.75L,Gateway-2,3.15,Active,558.2,340,0
+ACC-S08-H1,ls-s08-hng-1,Vibration,8,38.5,Hanger 5A,Gateway-2,3.15,Active,537.0,268,0
+ACC-S08-H2,ls-s08-hng-2,Vibration,8,53.2,Hanger 5C,Gateway-2,3.15,Active,547.3,268,0
+LC-S08-1,adc-s08-lc-1,Load Cell,8,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,529.3,292,0
+LC-S08-2,adc-s08-lc-2,Load Cell,8,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,534.4,292,0
+LC-S08-3,adc-s08-lc-3,Load Cell,8,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,549.9,292,0
+LC-S08-4,adc-s08-lc-4,Load Cell,8,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,555.0,292,0
+TL-P08,ls-p08-tlt-1,Tilt,8,0.0,Pier Cap P8,Gateway-2,3.12,Active,510.0,410,0
+ACC-S09-D1,ls-s09-deck-1,Vibration,9,22.9,Deck 0.25L,Gateway-3 (Span 10 Repeater),3.15,Active,590.4,340,0
+ACC-S09-D2,ls-s09-deck-2,Vibration,9,68.8,Deck 0.75L,Gateway-3 (Span 10 Repeater),3.15,Active,622.5,340,0
+ACC-S09-H1,ls-s09-hng-1,Vibration,9,38.5,Hanger 5A,Gateway-3 (Span 10 Repeater),3.15,Active,601.3,268,0
+ACC-S09-H2,ls-s09-hng-2,Vibration,9,53.2,Hanger 5C,Gateway-3 (Span 10 Repeater),3.15,Active,611.6,268,0
+LC-S09-1,adc-s09-lc-1,Load Cell,9,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,593.6,292,0
+LC-S09-2,adc-s09-lc-2,Load Cell,9,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,598.7,292,0
+LC-S09-3,adc-s09-lc-3,Load Cell,9,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,614.1,292,0
+LC-S09-4,adc-s09-lc-4,Load Cell,9,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,619.3,292,0
+TL-P09,ls-p09-tlt-1,Tilt,9,0.0,Pier Cap P9,Gateway-3 (Span 10 Repeater),3.12,Active,574.3,410,0
+ACC-S10-D1,ls-s10-deck-1,Vibration,10,22.9,Deck 0.25L,Gateway-3 (Span 10 Repeater),3.15,Active,654.6,340,0
+ACC-S10-D2,ls-s10-deck-2,Vibration,10,68.8,Deck 0.75L,Gateway-3 (Span 10 Repeater),3.15,Active,686.8,340,0
+ACC-S10-H1,ls-s10-hng-1,Vibration,10,38.5,Hanger 5A,Gateway-3 (Span 10 Repeater),3.15,Active,665.6,268,0
+ACC-S10-H2,ls-s10-hng-2,Vibration,10,53.2,Hanger 5C,Gateway-3 (Span 10 Repeater),3.15,Active,675.9,268,0
+LC-S10-1,adc-s10-lc-1,Load Cell,10,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,657.9,292,0
+LC-S10-2,adc-s10-lc-2,Load Cell,10,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,663.0,292,0
+LC-S10-3,adc-s10-lc-3,Load Cell,10,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,678.4,292,0
+LC-S10-4,adc-s10-lc-4,Load Cell,10,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,683.6,292,0
+TL-P10,ls-p10-tlt-1,Tilt,10,0.0,Pier Cap P10,Gateway-3 (Span 10 Repeater),3.12,Active,638.6,410,0
+ACC-S11-D1,ls-s11-deck-1,Vibration,11,22.9,Deck 0.25L,Gateway-3 (Span 10 Repeater),3.15,Active,718.9,340,0
+ACC-S11-D2,ls-s11-deck-2,Vibration,11,68.8,Deck 0.75L,Gateway-3 (Span 10 Repeater),3.15,Active,751.1,340,0
+ACC-S11-H1,ls-s11-hng-1,Vibration,11,38.5,Hanger 5A,Gateway-3 (Span 10 Repeater),3.15,Active,729.9,268,0
+ACC-S11-H2,ls-s11-hng-2,Vibration,11,53.2,Hanger 5C,Gateway-3 (Span 10 Repeater),3.15,Active,740.1,268,0
+LC-S11-1,adc-s11-lc-1,Load Cell,11,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,722.1,292,0
+LC-S11-2,adc-s11-lc-2,Load Cell,11,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,727.3,292,0
+LC-S11-3,adc-s11-lc-3,Load Cell,11,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,742.7,292,0
+LC-S11-4,adc-s11-lc-4,Load Cell,11,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,747.9,292,0
+TL-P11,ls-p11-tlt-1,Tilt,11,0.0,Pier Cap P11,Gateway-3 (Span 10 Repeater),3.12,Active,702.9,410,0
+ACC-S12-D1,ls-s12-deck-1,Vibration,12,22.9,Deck 0.25L,Gateway-3 (Span 10 Repeater),3.15,Active,783.2,340,0
+ACC-S12-D2,ls-s12-deck-2,Vibration,12,68.8,Deck 0.75L,Gateway-3 (Span 10 Repeater),3.15,Active,815.4,340,0
+ACC-S12-H1,ls-s12-hng-1,Vibration,12,38.5,Hanger 5A,Gateway-3 (Span 10 Repeater),3.15,Active,794.1,268,0
+ACC-S12-H2,ls-s12-hng-2,Vibration,12,53.2,Hanger 5C,Gateway-3 (Span 10 Repeater),3.15,Active,804.4,268,0
+LC-S12-1,adc-s12-lc-1,Load Cell,12,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,786.4,292,0
+LC-S12-2,adc-s12-lc-2,Load Cell,12,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,791.6,292,0
+LC-S12-3,adc-s12-lc-3,Load Cell,12,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,807.0,292,0
+LC-S12-4,adc-s12-lc-4,Load Cell,12,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,812.1,292,0
+TL-P12,ls-p12-tlt-1,Tilt,12,0.0,Pier Cap P12,Gateway-3 (Span 10 Repeater),3.12,Active,767.1,410,0
+ACC-S13-D1,ls-s13-deck-1,Vibration,13,22.9,Deck 0.25L,Gateway-4,3.15,Active,847.5,340,0
+ACC-S13-D2,ls-s13-deck-2,Vibration,13,68.8,Deck 0.75L,Gateway-4,3.15,Active,879.6,340,0
+ACC-S13-H1,ls-s13-hng-1,Vibration,13,38.5,Hanger 5A,Gateway-4,3.15,Active,858.4,268,0
+ACC-S13-H2,ls-s13-hng-2,Vibration,13,53.2,Hanger 5C,Gateway-4,3.15,Active,868.7,268,0
+LC-S13-1,adc-s13-lc-1,Load Cell,13,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,850.7,292,0
+LC-S13-2,adc-s13-lc-2,Load Cell,13,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,855.9,292,0
+LC-S13-3,adc-s13-lc-3,Load Cell,13,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,871.3,292,0
+LC-S13-4,adc-s13-lc-4,Load Cell,13,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,876.4,292,0
+TL-P13,ls-p13-tlt-1,Tilt,13,0.0,Pier Cap P13,Gateway-4,3.12,Active,831.4,410,0
+ACC-S14-D1,ls-s14-deck-1,Vibration,14,22.9,Deck 0.25L,Gateway-4,3.15,Active,911.8,340,0
+ACC-S14-D2,ls-s14-deck-2,Vibration,14,68.8,Deck 0.75L,Gateway-4,3.15,Active,943.9,340,0
+ACC-S14-H1,ls-s14-hng-1,Vibration,14,38.5,Hanger 5A,Gateway-4,3.15,Active,922.7,268,0
+ACC-S14-H2,ls-s14-hng-2,Vibration,14,53.2,Hanger 5C,Gateway-4,3.15,Active,933.0,268,0
+LC-S14-1,adc-s14-lc-1,Load Cell,14,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,915.0,292,0
+LC-S14-2,adc-s14-lc-2,Load Cell,14,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,920.1,292,0
+LC-S14-3,adc-s14-lc-3,Load Cell,14,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,935.6,292,0
+LC-S14-4,adc-s14-lc-4,Load Cell,14,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,940.7,292,0
+TL-P14,ls-p14-tlt-1,Tilt,14,0.0,Pier Cap P14,Gateway-4,3.12,Active,895.7,410,0
+ARB-S14-1,ls-s14-arch-1,Vibration,14,25.7,Arch Rib 2A,Gateway-4,3.15,Active,913.7,212,0
+ARB-S14-2,ls-s14-arch-2,Vibration,14,66.1,Arch Rib 2B,Gateway-4,3.15,Active,942.0,212,0
+DS-S14-1,ls-s14-disp-1,Displacement,14,1.8,Expansion Joint P14,Gateway-4,3.14,Active,897.0,352,0
+DS-S14-2,ls-s14-disp-2,Displacement,14,89.9,Bearing P15,Gateway-4,3.14,Active,958.7,352,0
+ACC-S15-D1,ls-s15-deck-1,Vibration,15,22.9,Deck 0.25L,Gateway-4,3.15,Active,976.1,340,0
+ACC-S15-D2,ls-s15-deck-2,Vibration,15,68.8,Deck 0.75L,Gateway-4,3.15,Active,1008.2,340,0
+ACC-S15-H1,ls-s15-hng-1,Vibration,15,38.5,Hanger 5A,Gateway-4,3.15,Active,987.0,268,0
+ACC-S15-H2,ls-s15-hng-2,Vibration,15,53.2,Hanger 5C,Gateway-4,3.15,Active,997.3,268,0
+LC-S15-1,adc-s15-lc-1,Load Cell,15,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,979.3,292,0
+LC-S15-2,adc-s15-lc-2,Load Cell,15,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,984.4,292,0
+LC-S15-3,adc-s15-lc-3,Load Cell,15,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,999.9,292,0
+LC-S15-4,adc-s15-lc-4,Load Cell,15,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,1005.0,292,0
+TL-P15,ls-p15-tlt-1,Tilt,15,0.0,Pier Cap P15,Gateway-4,3.12,Active,960.0,410,0
+ACC-S16-D1,ls-s16-deck-1,Vibration,16,22.9,Deck 0.25L,Gateway-4,3.15,Active,1040.4,340,0
+ACC-S16-D2,ls-s16-deck-2,Vibration,16,68.8,Deck 0.75L,Gateway-4,3.15,Active,1072.5,340,0
+ACC-S16-H1,ls-s16-hng-1,Vibration,16,38.5,Hanger 5A,Gateway-4,3.15,Active,1051.3,268,0
+ACC-S16-H2,ls-s16-hng-2,Vibration,16,53.2,Hanger 5C,Gateway-4,3.15,Active,1061.6,268,0
+LC-S16-1,adc-s16-lc-1,Load Cell,16,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,1043.6,292,0
+LC-S16-2,adc-s16-lc-2,Load Cell,16,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,1048.7,292,0
+LC-S16-3,adc-s16-lc-3,Load Cell,16,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,1064.1,292,0
+LC-S16-4,adc-s16-lc-4,Load Cell,16,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,1069.3,292,0
+TL-P16,ls-p16-tlt-1,Tilt,16,0.0,Pier Cap P16,Gateway-4,3.12,Active,1024.3,410,0
+ACC-S17-D1,ls-s17-deck-1,Vibration,17,22.9,Deck 0.25L,Gateway-5 (Span 20 Main),3.15,Active,1104.6,340,0
+ACC-S17-D2,ls-s17-deck-2,Vibration,17,68.8,Deck 0.75L,Gateway-5 (Span 20 Main),3.15,Active,1136.8,340,0
+ACC-S17-H1,ls-s17-hng-1,Vibration,17,38.5,Hanger 5A,Gateway-5 (Span 20 Main),3.15,Active,1115.6,268,0
+ACC-S17-H2,ls-s17-hng-2,Vibration,17,53.2,Hanger 5C,Gateway-5 (Span 20 Main),3.15,Active,1125.9,268,0
+LC-S17-1,adc-s17-lc-1,Load Cell,17,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,1107.9,292,0
+LC-S17-2,adc-s17-lc-2,Load Cell,17,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,1113.0,292,0
+LC-S17-3,adc-s17-lc-3,Load Cell,17,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,1128.4,292,0
+LC-S17-4,adc-s17-lc-4,Load Cell,17,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,1133.6,292,0
+TL-P17,ls-p17-tlt-1,Tilt,17,0.0,Pier Cap P17,Gateway-5 (Span 20 Main),3.12,Active,1088.6,410,0
+ACC-S18-D1,ls-s18-deck-1,Vibration,18,22.9,Deck 0.25L,Gateway-5 (Span 20 Main),3.15,Active,1168.9,340,0
+ACC-S18-D2,ls-s18-deck-2,Vibration,18,68.8,Deck 0.75L,Gateway-5 (Span 20 Main),3.15,Active,1201.1,340,0
+ACC-S18-H1,ls-s18-hng-1,Vibration,18,38.5,Hanger 5A,Gateway-5 (Span 20 Main),3.15,Active,1179.9,268,0
+ACC-S18-H2,ls-s18-hng-2,Vibration,18,53.2,Hanger 5C,Gateway-5 (Span 20 Main),3.15,Active,1190.1,268,0
+LC-S18-1,adc-s18-lc-1,Load Cell,18,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,1172.1,292,0
+LC-S18-2,adc-s18-lc-2,Load Cell,18,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,1177.3,292,0
+LC-S18-3,adc-s18-lc-3,Load Cell,18,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,1192.7,292,0
+LC-S18-4,adc-s18-lc-4,Load Cell,18,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,1197.9,292,0
+TL-P18,ls-p18-tlt-1,Tilt,18,0.0,Pier Cap P18,Gateway-5 (Span 20 Main),3.12,Active,1152.9,410,0
+ACC-S19-D1,ls-s19-deck-1,Vibration,19,22.9,Deck 0.25L,Gateway-5 (Span 20 Main),3.15,Active,1233.2,340,0
+ACC-S19-D2,ls-s19-deck-2,Vibration,19,68.8,Deck 0.75L,Gateway-5 (Span 20 Main),3.15,Active,1265.4,340,0
+ACC-S19-H1,ls-s19-hng-1,Vibration,19,38.5,Hanger 5A,Gateway-5 (Span 20 Main),3.15,Active,1244.1,268,0
+ACC-S19-H2,ls-s19-hng-2,Vibration,19,53.2,Hanger 5C,Gateway-5 (Span 20 Main),3.15,Active,1254.4,268,0
+LC-S19-1,adc-s19-lc-1,Load Cell,19,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,1236.4,292,0
+LC-S19-2,adc-s19-lc-2,Load Cell,19,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,1241.6,292,0
+LC-S19-3,adc-s19-lc-3,Load Cell,19,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,1257.0,292,0
+LC-S19-4,adc-s19-lc-4,Load Cell,19,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,1262.1,292,0
+TL-P19,ls-p19-tlt-1,Tilt,19,0.0,Pier Cap P19,Gateway-5 (Span 20 Main),3.12,Active,1217.1,410,0
+ACC-S20-D1,ls-s20-deck-1,Vibration,20,22.9,Deck 0.25L,Gateway-5 (Span 20 Main),3.15,Active,1297.5,340,0
+ACC-S20-D2,ls-s20-deck-2,Vibration,20,68.8,Deck 0.75L,Gateway-5 (Span 20 Main),3.15,Active,1329.6,340,0
+ACC-S20-H1,ls-s20-hng-1,Vibration,20,38.5,Hanger 5A,Gateway-5 (Span 20 Main),3.15,Active,1308.4,268,0
+ACC-S20-H2,ls-s20-hng-2,Vibration,20,53.2,Hanger 5C,Gateway-5 (Span 20 Main),3.15,Active,1318.7,268,0
+LC-S20-1,adc-s20-lc-1,Load Cell,20,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,1300.7,292,0
+LC-S20-2,adc-s20-lc-2,Load Cell,20,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,1305.9,292,0
+LC-S20-3,adc-s20-lc-3,Load Cell,20,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,1321.3,292,0
+LC-S20-4,adc-s20-lc-4,Load Cell,20,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,1326.4,292,0
+TL-P20,ls-p20-tlt-1,Tilt,20,0.0,Pier Cap P20,Gateway-5 (Span 20 Main),3.12,Active,1281.4,410,0
+ARB-S20-1,ls-s20-arch-1,Vibration,20,25.7,Arch Rib 2A,Gateway-5 (Span 20 Main),3.15,Active,1299.4,212,0
+ARB-S20-2,ls-s20-arch-2,Vibration,20,66.1,Arch Rib 2B,Gateway-5 (Span 20 Main),3.15,Active,1327.7,212,0
+DS-S20-1,ls-s20-disp-1,Displacement,20,1.8,Expansion Joint P20,Gateway-5 (Span 20 Main),3.14,Active,1282.7,352,0
+DS-S20-2,ls-s20-disp-2,Displacement,20,89.9,Bearing P21,Gateway-5 (Span 20 Main),3.14,Active,1344.4,352,0
+ACC-S21-D1,ls-s21-deck-1,Vibration,21,22.9,Deck 0.25L,Gateway-6,3.15,Active,1361.8,340,0
+ACC-S21-D2,ls-s21-deck-2,Vibration,21,68.8,Deck 0.75L,Gateway-6,3.15,Active,1393.9,340,0
+ACC-S21-H1,ls-s21-hng-1,Vibration,21,38.5,Hanger 5A,Gateway-6,3.15,Active,1372.7,268,0
+ACC-S21-H2,ls-s21-hng-2,Vibration,21,53.2,Hanger 5C,Gateway-6,3.15,Active,1383.0,268,0
+LC-S21-1,adc-s21-lc-1,Load Cell,21,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,1365.0,292,0
+LC-S21-2,adc-s21-lc-2,Load Cell,21,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,1370.1,292,0
+LC-S21-3,adc-s21-lc-3,Load Cell,21,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,1385.6,292,0
+LC-S21-4,adc-s21-lc-4,Load Cell,21,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,1390.7,292,0
+TL-P21,ls-p21-tlt-1,Tilt,21,0.0,Pier Cap P21,Gateway-6,3.12,Active,1345.7,410,0
+ACC-S22-D1,ls-s22-deck-1,Vibration,22,22.9,Deck 0.25L,Gateway-6,3.15,Active,1426.1,340,0
+ACC-S22-D2,ls-s22-deck-2,Vibration,22,68.8,Deck 0.75L,Gateway-6,3.15,Active,1458.2,340,0
+ACC-S22-H1,ls-s22-hng-1,Vibration,22,38.5,Hanger 5A,Gateway-6,3.15,Active,1437.0,268,0
+ACC-S22-H2,ls-s22-hng-2,Vibration,22,53.2,Hanger 5C,Gateway-6,3.15,Active,1447.3,268,0
+LC-S22-1,adc-s22-lc-1,Load Cell,22,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,1429.3,292,0
+LC-S22-2,adc-s22-lc-2,Load Cell,22,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,1434.4,292,0
+LC-S22-3,adc-s22-lc-3,Load Cell,22,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,1449.9,292,0
+LC-S22-4,adc-s22-lc-4,Load Cell,22,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,1455.0,292,0
+TL-P22,ls-p22-tlt-1,Tilt,22,0.0,Pier Cap P22,Gateway-6,3.12,Active,1410.0,410,0
+ACC-S23-D1,ls-s23-deck-1,Vibration,23,22.9,Deck 0.25L,Gateway-6,3.15,Active,1490.4,340,0
+ACC-S23-D2,ls-s23-deck-2,Vibration,23,68.8,Deck 0.75L,Gateway-6,3.15,Active,1522.5,340,0
+ACC-S23-H1,ls-s23-hng-1,Vibration,23,38.5,Hanger 5A,Gateway-6,3.15,Active,1501.3,268,0
+ACC-S23-H2,ls-s23-hng-2,Vibration,23,53.2,Hanger 5C,Gateway-6,3.15,Active,1511.6,268,0
+LC-S23-1,adc-s23-lc-1,Load Cell,23,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,1493.6,292,0
+LC-S23-2,adc-s23-lc-2,Load Cell,23,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,1498.7,292,0
+LC-S23-3,adc-s23-lc-3,Load Cell,23,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,1514.1,292,0
+LC-S23-4,adc-s23-lc-4,Load Cell,23,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,1519.3,292,0
+TL-P23,ls-p23-tlt-1,Tilt,23,0.0,Pier Cap P23,Gateway-6,3.12,Active,1474.3,410,0
+ACC-S24-D1,ls-s24-deck-1,Vibration,24,22.9,Deck 0.25L,Gateway-6,3.15,Active,1554.6,340,0
+ACC-S24-D2,ls-s24-deck-2,Vibration,24,68.8,Deck 0.75L,Gateway-6,3.15,Active,1586.8,340,0
+ACC-S24-H1,ls-s24-hng-1,Vibration,24,38.5,Hanger 5A,Gateway-6,3.15,Active,1565.6,268,0
+ACC-S24-H2,ls-s24-hng-2,Vibration,24,53.2,Hanger 5C,Gateway-6,3.15,Active,1575.9,268,0
+LC-S24-1,adc-s24-lc-1,Load Cell,24,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,1557.9,292,0
+LC-S24-2,adc-s24-lc-2,Load Cell,24,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,1563.0,292,0
+LC-S24-3,adc-s24-lc-3,Load Cell,24,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,1578.4,292,0
+LC-S24-4,adc-s24-lc-4,Load Cell,24,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,1583.6,292,0
+TL-P24,ls-p24-tlt-1,Tilt,24,0.0,Pier Cap P24,Gateway-6,3.12,Active,1538.6,410,0
+ACC-S25-D1,ls-s25-deck-1,Vibration,25,22.9,Deck 0.25L,Gateway-7,3.15,Active,1618.9,340,0
+ACC-S25-D2,ls-s25-deck-2,Vibration,25,68.8,Deck 0.75L,Gateway-7,3.15,Active,1651.1,340,0
+ACC-S25-H1,ls-s25-hng-1,Vibration,25,38.5,Hanger 5A,Gateway-7,3.15,Active,1629.9,268,0
+ACC-S25-H2,ls-s25-hng-2,Vibration,25,53.2,Hanger 5C,Gateway-7,3.15,Active,1640.1,268,0
+LC-S25-1,adc-s25-lc-1,Load Cell,25,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,1622.1,292,0
+LC-S25-2,adc-s25-lc-2,Load Cell,25,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,1627.3,292,0
+LC-S25-3,adc-s25-lc-3,Load Cell,25,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,1642.7,292,0
+LC-S25-4,adc-s25-lc-4,Load Cell,25,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,1647.9,292,0
+TL-P25,ls-p25-tlt-1,Tilt,25,0.0,Pier Cap P25,Gateway-7,3.12,Active,1602.9,410,0
+ACC-S26-D1,ls-s26-deck-1,Vibration,26,22.9,Deck 0.25L,Gateway-7,3.15,Active,1683.2,340,0
+ACC-S26-D2,ls-s26-deck-2,Vibration,26,68.8,Deck 0.75L,Gateway-7,3.15,Active,1715.4,340,0
+ACC-S26-H1,ls-s26-hng-1,Vibration,26,38.5,Hanger 5A,Gateway-7,3.15,Active,1694.1,268,0
+ACC-S26-H2,ls-s26-hng-2,Vibration,26,53.2,Hanger 5C,Gateway-7,3.15,Active,1704.4,268,0
+LC-S26-1,adc-s26-lc-1,Load Cell,26,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,1686.4,292,0
+LC-S26-2,adc-s26-lc-2,Load Cell,26,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,1691.6,292,0
+LC-S26-3,adc-s26-lc-3,Load Cell,26,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,1707.0,292,0
+LC-S26-4,adc-s26-lc-4,Load Cell,26,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,1712.1,292,0
+TL-P26,ls-p26-tlt-1,Tilt,26,0.0,Pier Cap P26,Gateway-7,3.12,Active,1667.1,410,0
+ACC-S27-D1,ls-s27-deck-1,Vibration,27,22.9,Deck 0.25L,Gateway-7,3.15,Active,1747.5,340,0
+ACC-S27-D2,ls-s27-deck-2,Vibration,27,68.8,Deck 0.75L,Gateway-7,3.15,Active,1779.6,340,0
+ACC-S27-H1,ls-s27-hng-1,Vibration,27,38.5,Hanger 5A,Gateway-7,3.15,Active,1758.4,268,0
+ACC-S27-H2,ls-s27-hng-2,Vibration,27,53.2,Hanger 5C,Gateway-7,3.15,Active,1768.7,268,0
+LC-S27-1,adc-s27-lc-1,Load Cell,27,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,1750.7,292,0
+LC-S27-2,adc-s27-lc-2,Load Cell,27,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,1755.9,292,0
+LC-S27-3,adc-s27-lc-3,Load Cell,27,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,1771.3,292,0
+LC-S27-4,adc-s27-lc-4,Load Cell,27,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,1776.4,292,0
+TL-P27,ls-p27-tlt-1,Tilt,27,0.0,Pier Cap P27,Gateway-7,3.12,Active,1731.4,410,0
+ACC-S28-D1,ls-s28-deck-1,Vibration,28,22.9,Deck 0.25L,Gateway-7,3.15,Active,1811.8,340,0
+ACC-S28-D2,ls-s28-deck-2,Vibration,28,68.8,Deck 0.75L,Gateway-7,3.15,Active,1843.9,340,0
+ACC-S28-H1,ls-s28-hng-1,Vibration,28,38.5,Hanger 5A,Gateway-7,3.15,Active,1822.7,268,0
+ACC-S28-H2,ls-s28-hng-2,Vibration,28,53.2,Hanger 5C,Gateway-7,3.15,Active,1833.0,268,0
+LC-S28-1,adc-s28-lc-1,Load Cell,28,27.5,Hanger 3A,Bridge Things IoT (4G),2.08,Active,1815.0,292,0
+LC-S28-2,adc-s28-lc-2,Load Cell,28,34.9,Hanger 4B,Bridge Things IoT (4G),2.08,Active,1820.1,292,0
+LC-S28-3,adc-s28-lc-3,Load Cell,28,56.9,Hanger 3C,Bridge Things IoT (4G),2.08,Active,1835.6,292,0
+LC-S28-4,adc-s28-lc-4,Load Cell,28,64.2,Hanger 4D,Bridge Things IoT (4G),2.08,Active,1840.7,292,0
+TL-P28,ls-p28-tlt-1,Tilt,28,0.0,Pier Cap P28,Gateway-7,3.12,Active,1795.7,410,0
+WS-500-S10,maximet-500-env-1,Weather,10,45.9,Deck Weather Pole,Gateway-3 (Span 10 Repeater),4.02,Active,670.7,318,0
