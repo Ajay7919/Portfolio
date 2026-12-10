@@ -1,0 +1,30 @@
+{
+  "description": "Cloudflare WAF + Rate Limiting rules for Clove Mercuro BHMS",
+  "waf_custom_rules": [
+    {
+      "name": "AllowOnlyReadMethodsOnStaticDashboard",
+      "expression": "(not http.request.method in {\"GET\" \"HEAD\" \"OPTIONS\"}) and (not starts_with(http.request.uri.path, \"/api/\"))",
+      "action": "block"
+    },
+    {
+      "name": "BlockHighThreatScore",
+      "expression": "(cf.threat_score gt 25)",
+      "action": "managed_challenge"
+    }
+  ],
+  "rate_limiting": {
+    "description": "Limit API/dashboard bursts to 60 requests per minute per IP",
+    "expression": "(http.request.uri.path contains \"/api/\" or http.request.uri.path eq \"/\")",
+    "period_seconds": 60,
+    "requests_per_period": 60,
+    "action": "block"
+  },
+  "zero_trust_access_policy": {
+    "application_name": "Clove Mercuro Bridge 248 BHMS",
+    "session_duration": "12h",
+    "allow_rule": {
+      "email_domains": ["clovetechnologies.com", "scr.indianrailways.gov.in"],
+      "require_mfa_or_otp": true
+    }
+  }
+}

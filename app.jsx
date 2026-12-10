@@ -731,6 +731,8 @@ function Bridge3DView({ nodes, trainActive, onSelectNode }) {
     }
   };
 
+
+
   return (
     <div className="relative h-[400px] w-full overflow-hidden rounded-lg border border-[#3d312a] bg-[#0c0a09]">
       <div ref={mountRef} className="h-full w-full" />
@@ -755,8 +757,476 @@ function Bridge3DView({ nodes, trainActive, onSelectNode }) {
   );
 }
 
+/* ---------- Login Credentials (SHA-256 Digests) ---------- */
+const AUTH_ACCOUNTS = [
+  {
+    id: "clove-engineer",
+    role: "Lead SHM Engineer",
+    hash: "31a2b46c8e8f13cf365f3b04137c6c102c4fd9465c5078b8a87419b444a61624",
+  },
+  {
+    id: "scr-admin",
+    role: "SCR Bridge Engineering",
+    hash: "ba69b85c02a88ff84617945d159cca4e9eb6f965746824acb6fbc5539bee3c51",
+  },
+];
+
+const CUSTOM_ACCOUNTS_KEY = "cm_custom_accounts";
+const LOGIN_LOCKOUT_KEY = "cm_login_lockout";
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOCKOUT_SECONDS = 30;
+
+function getStoredCustomAccounts() {
+  try {
+    const raw = localStorage.getItem(CUSTOM_ACCOUNTS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((a) => a && a.id && a.hash) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveStoredCustomAccounts(list) {
+  try {
+    localStorage.setItem(CUSTOM_ACCOUNTS_KEY, JSON.stringify(list));
+  } catch {}
+}
+
+function readLockoutState() {
+  try {
+    const raw = sessionStorage.getItem(LOGIN_LOCKOUT_KEY);
+    return raw ? JSON.parse(raw) : { fails: 0, lockUntil: 0 };
+  } catch {
+    return { fails: 0, lockUntil: 0 };
+  }
+}
+
+function writeLockoutState(state) {
+  try {
+    sessionStorage.setItem(LOGIN_LOCKOUT_KEY, JSON.stringify(state));
+  } catch {}
+}
+
+async function sha256FullHex(text) {
+  const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function LoginGate({ onLogin }) {
+  const [loginId, setLoginId] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [lockState, setLockState] = useState(() => readLockoutState());
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const lockRemaining = Math.max(0, Math.ceil((lockState.lockUntil - nowMs) / 1000));
+
+  useEffect(() => {
+    if (lockRemaining <= 0) return;
+    const id = setInterval(() => setNowMs(Date.now()), 500);
+    return () => clearInterval(id);
+  }, [lockRemaining]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    const currentNow = Date.now();
+    if (lockState.lockUntil > currentNow) {
+      setNowMs(currentNow);
+      setError(`Too many failed attempts. Sign-in locked for ${Math.ceil((lockState.lockUntil - currentNow) / 1000)}s.`);
+      return;
+    }
+
+    const idTrim = loginId.trim();
+    if (!idTrim || !password) {
+      setError("Please enter both Login ID and Password.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const digest = await sha256FullHex(`${idTrim}:${password}`);
+      const allAccounts = [...getStoredCustomAccounts(), ...AUTH_ACCOUNTS];
+      const match = allAccounts.find((a) => a.id === idTrim && a.hash === digest);
+      if (!match) {
+        const prevFails = lockState.lockUntil && lockState.lockUntil <= currentNow ? 0 : lockState.fails;
+        const nextFails = prevFails + 1;
+        if (nextFails >= MAX_LOGIN_ATTEMPTS) {
+          const until = currentNow + LOCKOUT_SECONDS * 1000;
+          const nextLock = { fails: nextFails, lockUntil: until };
+          setLockState(nextLock);
+          writeLockoutState(nextLock);
+          setNowMs(currentNow);
+          setError(`Account access locked for ${LOCKOUT_SECONDS}s after ${MAX_LOGIN_ATTEMPTS} failed attempts.`);
+          onLogin(null, `Brute-force lockout (${LOCKOUT_SECONDS}s) triggered for "${idTrim}"`);
+        } else {
+          const nextLock = { fails: nextFails, lockUntil: 0 };
+          setLockState(nextLock);
+          writeLockoutState(nextLock);
+          setError(`Invalid Login ID or Password (${MAX_LOGIN_ATTEMPTS - nextFails} attempts remaining).`);
+          onLogin(null, `Failed login attempt ${nextFails}/${MAX_LOGIN_ATTEMPTS} for "${idTrim}"`);
+        }
+        setBusy(false);
+        return;
+      }
+      const cleanLock = { fails: 0, lockUntil: 0 };
+      setLockState(cleanLock);
+      writeLockoutState(cleanLock);
+      const userObj = { id: match.id, role: match.role, signedInAt: new Date().toLocaleTimeString() };
+      sessionStorage.setItem("cm_auth_user", JSON.stringify(userObj));
+      onLogin(userObj);
+    } catch {
+      setError("WebCrypto authentication unavailable in this context.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#120f0e] px-4 py-8 text-gray-100">
+      <div className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-orange-500/10 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-32 -right-32 h-96 w-96 rounded-full bg-amber-500/10 blur-3xl" />
+
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25, ease: EASE_OUT }}
+        className="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-2xl border border-[#3d312a] bg-[#1c1715] shadow-2xl shadow-black/70 lg:grid-cols-12"
+      >
+        {/* Left Generic BHMS Visual Panel */}
+        <div className="flex flex-col justify-between border-b border-[#3d312a] bg-gradient-to-br from-[#1f1916] via-[#171311] to-[#120f0e] p-7 lg:col-span-7 lg:border-b-0 lg:border-r lg:p-9">
+          <div>
+            <div className="flex items-center gap-3">
+              <div className="grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 text-base font-bold text-white shadow-lg shadow-orange-900/40">
+                CM
+              </div>
+              <div>
+                <div className="text-xs font-semibold uppercase tracking-widest text-orange-400">Clove Mercuro</div>
+                <h1 className="text-xl font-bold text-white">Bridge Health Monitoring System</h1>
+              </div>
+            </div>
+
+            <p className="mt-4 text-sm leading-relaxed text-gray-300">
+              Real-time structural health monitoring during live train transit. Sign in to load your active bridge project, inspect dynamic sensor responses, and review structural diagnostics.
+            </p>
+
+            {/* Generic BHMS Animated Bridge & Train Transit Visual */}
+            <div className="mt-6 overflow-hidden rounded-xl border border-[#3d312a] bg-[#120f0e] p-4">
+              <div className="mb-2 flex items-center justify-between text-[11px] text-gray-400">
+                <span className="font-semibold text-orange-300">Live Structural Load &amp; Health Monitor</span>
+                <span className="inline-flex items-center gap-1.5 text-emerald-400">
+                  <i className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  BHMS Ready
+                </span>
+              </div>
+              <svg viewBox="0 0 640 165" className="h-36 w-full">
+                <defs>
+                  <linearGradient id="bhmsWater" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#1e293b" stopOpacity="0.6" />
+                    <stop offset="100%" stopColor="#0f172a" stopOpacity="0.9" />
+                  </linearGradient>
+                  <linearGradient id="trainGlow" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor="#f97316" stopOpacity="0" />
+                    <stop offset="50%" stopColor="#fb923c" stopOpacity="0.45" />
+                    <stop offset="100%" stopColor="#f97316" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+
+                {/* Water band */}
+                <rect x="0" y="122" width="640" height="43" rx="4" fill="url(#bhmsWater)" />
+                {/* Piers */}
+                {[55, 225, 415, 585].map((px) => (
+                  <rect key={px} x={px - 6} y="106" width="12" height="36" rx="2" fill="#44403c" />
+                ))}
+                {/* Bridge Deck */}
+                <line x1="15" y1="106" x2="625" y2="106" stroke="#78716c" strokeWidth="5" />
+                <line x1="15" y1="103" x2="625" y2="103" stroke="#f97316" strokeWidth="1.5" strokeOpacity="0.55" />
+
+                {/* 3 Generic Bowstring Arches + Hangers + Health Pins */}
+                {[
+                  { x0: 55, x1: 225 },
+                  { x0: 225, x1: 415 },
+                  { x0: 415, x1: 585 },
+                ].map((sp, idx) => {
+                  const xm = (sp.x0 + sp.x1) / 2;
+                  const w = sp.x1 - sp.x0;
+                  return (
+                    <g key={idx}>
+                      <path d={`M ${sp.x0} 106 Q ${xm} 18 ${sp.x1} 106`} fill="none" stroke="#f97316" strokeWidth="3.2" />
+                      {[0.2, 0.35, 0.5, 0.65, 0.8].map((f, j) => (
+                        <line key={j} x1={sp.x0 + f * w} y1={64} x2={sp.x0 + f * w} y2="106" stroke="rgba(253,186,116,0.35)" strokeWidth="1.3" />
+                      ))}
+                      <circle cx={xm} cy="62" r="4" fill="#22c55e" />
+                      <circle cx={xm} cy="62" r="9" className="pulse-ring" fill="rgba(34,197,94,0.3)" />
+                    </g>
+                  );
+                })}
+
+                {/* Animated Train Transit Across Deck */}
+                <g>
+                  <animateTransform
+                    attributeName="transform"
+                    type="translate"
+                    from="-140 0"
+                    to="680 0"
+                    dur="6s"
+                    repeatCount="indefinite"
+                  />
+                  <rect x="-15" y="92" width="145" height="18" rx="6" fill="url(#trainGlow)" />
+                  <rect x="0" y="93" width="34" height="9" rx="2" fill="#f97316" stroke="#fff7ed" strokeWidth="0.8" />
+                  <rect x="38" y="93" width="34" height="9" rx="2" fill="#ea580c" stroke="#fed7aa" strokeWidth="0.8" />
+                  <rect x="76" y="93" width="38" height="9" rx="2" fill="#f97316" stroke="#fff7ed" strokeWidth="0.8" />
+                  <path d="M 114 93 L 123 97 L 123 102 L 114 102 Z" fill="#fff7ed" />
+                </g>
+              </svg>
+            </div>
+
+            <div className="mt-5 grid grid-cols-3 gap-2.5">
+              {[
+                { val: "Live Transit", lbl: "Train Load Sync" },
+                { val: "24×7 BHMS", lbl: "Structural Health" },
+                { val: "Multi-Project", lbl: "Cloud Upload Ready" },
+              ].map((m) => (
+                <div key={m.val} className="rounded-lg border border-[#3d312a] bg-[#171311] px-3 py-2.5">
+                  <div className="text-xs font-bold text-orange-400">{m.val}</div>
+                  <div className="text-[11px] text-gray-400">{m.lbl}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-6 text-[11px] text-gray-500">
+            Clove Technologies • Structural Health Monitoring Platform
+          </div>
+        </div>
+
+        {/* Right Sign-In Form Panel */}
+        <div className="flex flex-col justify-center p-7 lg:col-span-5 lg:p-9">
+          <div className="mb-6">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+              <i className="h-2 w-2 rounded-full bg-emerald-400" />
+              Authorized Access Portal
+            </span>
+            <h2 className="mt-3 text-xl font-bold text-white">Operator Sign In</h2>
+            <p className="mt-1 text-xs text-gray-400">Enter your assigned Login ID and Password to open the monitoring workspace.</p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-gray-300">Login ID</label>
+              <input
+                type="text"
+                autoComplete="username"
+                value={loginId}
+                onChange={(e) => setLoginId(e.target.value)}
+                placeholder="Enter Operator Login ID"
+                disabled={lockRemaining > 0}
+                className="mt-1.5 w-full rounded-lg border border-[#3d312a] bg-[#120f0e] px-3 py-2.5 text-sm text-gray-100 placeholder-gray-500 transition-colors focus:border-orange-500 focus:outline-none disabled:opacity-50"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-300">Password</label>
+              <div className="relative mt-1.5">
+                <input
+                  type={showPw ? "text" : "password"}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter access password"
+                  disabled={lockRemaining > 0}
+                  className="w-full rounded-lg border border-[#3d312a] bg-[#120f0e] px-3 py-2.5 pr-16 text-sm text-gray-100 placeholder-gray-500 transition-colors focus:border-orange-500 focus:outline-none disabled:opacity-50"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPw((v) => !v)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded px-2 py-0.5 text-[11px] font-semibold text-gray-400 hover:text-orange-400"
+                >
+                  {showPw ? "Hide" : "Show"}
+                </button>
+              </div>
+            </div>
+
+            <AnimatePresence>
+              {(error || lockRemaining > 0) && (
+                <motion.div
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.18, ease: EASE_OUT }}
+                  className="rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs text-rose-300"
+                >
+                  {lockRemaining > 0
+                    ? `Sign-in temporarily locked after ${MAX_LOGIN_ATTEMPTS} failed attempts. Retry in ${lockRemaining}s.`
+                    : error}
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <button
+              type="submit"
+              disabled={busy || lockRemaining > 0}
+              className="w-full rounded-lg bg-orange-600 py-2.5 text-sm font-semibold text-white shadow-lg shadow-orange-950/50 transition-colors duration-200 hover:bg-orange-500 disabled:opacity-60"
+            >
+              {lockRemaining > 0
+                ? `Locked (${lockRemaining}s)`
+                : busy
+                ? "Verifying Credentials…"
+                : "Sign In to BHMS →"}
+            </button>
+          </form>
+
+          <div className="mt-5 rounded-lg border border-[#3d312a] bg-[#120f0e] p-3 text-[11px] text-gray-400">
+            <strong className="text-orange-300">Session Security:</strong> Credentials are verified locally via SHA-256 hashing. Operator accounts can be managed inside the portal after sign-in.
+          </div>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+function OperatorAccountManager({ onLog }) {
+  const [customAccounts, setCustomAccounts] = useState(() => getStoredCustomAccounts());
+  const [newId, setNewId] = useState("");
+  const [newRole, setNewRole] = useState("SHM Field Engineer");
+  const [newPassword, setNewPassword] = useState("");
+  const [msg, setMsg] = useState("");
+
+  const handleAddAccount = async (e) => {
+    e.preventDefault();
+    setMsg("");
+    const idTrim = newId.trim();
+    if (idTrim.length < 3) {
+      setMsg("Login ID must be at least 3 characters.");
+      return;
+    }
+    if (newPassword.length < 8) {
+      setMsg("Password must be at least 8 characters.");
+      return;
+    }
+    const hash = await sha256FullHex(`${idTrim}:${newPassword}`);
+    const next = [
+      ...customAccounts.filter((a) => a.id !== idTrim),
+      { id: idTrim, role: newRole.trim() || "SHM Operator", hash, createdAt: new Date().toLocaleDateString() },
+    ];
+    setCustomAccounts(next);
+    saveStoredCustomAccounts(next);
+    setNewId("");
+    setNewPassword("");
+    setMsg(`Saved SHA-256 credentials for "${idTrim}".`);
+    onLog("FW-3 Access Gate", "ALLOW", `Created/updated operator account "${idTrim}" (${newRole})`);
+  };
+
+  const handleDelete = (idToRemove) => {
+    const next = customAccounts.filter((a) => a.id !== idToRemove);
+    setCustomAccounts(next);
+    saveStoredCustomAccounts(next);
+    onLog("FW-3 Access Gate", "QUARANTINE", `Removed custom operator account "${idToRemove}"`);
+  };
+
+  return (
+    <div className="rounded-xl border border-[#3d312a] bg-[#1c1715] p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-semibold text-white">Operator Account Management</h3>
+          <p className="text-xs text-gray-400">Create or update operator login credentials (stored as SHA-256 digests in browser storage)</p>
+        </div>
+        {customAccounts.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              setCustomAccounts([]);
+              saveStoredCustomAccounts([]);
+              setMsg("Cleared all custom operator accounts.");
+              onLog("FW-3 Access Gate", "QUARANTINE", "Cleared all custom operator accounts");
+            }}
+            className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/20"
+          >
+            Reset Custom Accounts
+          </button>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <form onSubmit={handleAddAccount} className="space-y-2.5 rounded-lg border border-[#3d312a] bg-[#120f0e] p-3">
+          <div className="text-xs font-semibold text-orange-300">Add / Update Operator</div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <input
+              type="text"
+              value={newId}
+              onChange={(e) => setNewId(e.target.value)}
+              placeholder="New Login ID (e.g. bridge-ops)"
+              className="rounded-lg border border-[#3d312a] bg-[#1c1715] px-2.5 py-1.5 text-xs text-gray-100 placeholder-gray-500 focus:border-orange-500 focus:outline-none"
+            />
+            <input
+              type="text"
+              value={newRole}
+              onChange={(e) => setNewRole(e.target.value)}
+              placeholder="Role Title"
+              className="rounded-lg border border-[#3d312a] bg-[#1c1715] px-2.5 py-1.5 text-xs text-gray-100 placeholder-gray-500 focus:border-orange-500 focus:outline-none"
+            />
+          </div>
+          <div className="flex gap-2">
+            <input
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Password (min 8 characters)"
+              className="flex-1 rounded-lg border border-[#3d312a] bg-[#1c1715] px-2.5 py-1.5 text-xs text-gray-100 placeholder-gray-500 focus:border-orange-500 focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-500"
+            >
+              Save Account
+            </button>
+          </div>
+          {msg && <div className="text-[11px] text-emerald-400">{msg}</div>}
+        </form>
+
+        <div className="rounded-lg border border-[#3d312a] bg-[#120f0e] p-3">
+          <div className="mb-2 text-xs font-semibold text-gray-300">Active Operator Roster</div>
+          <div className="space-y-1.5 text-xs">
+            {AUTH_ACCOUNTS.map((a) => (
+              <div key={a.id} className="flex items-center justify-between rounded border border-[#3d312a]/70 bg-[#1c1715] px-2.5 py-1.5">
+                <div>
+                  <span className="font-semibold text-gray-100">{a.id}</span>
+                  <span className="ml-2 text-[11px] text-gray-400">{a.role}</span>
+                </div>
+                <span className="rounded bg-[#28211d] px-2 py-0.5 text-[10px] text-orange-300">Built-in</span>
+              </div>
+            ))}
+            {customAccounts.map((a) => (
+              <div key={a.id} className="flex items-center justify-between rounded border border-emerald-500/30 bg-[#1c1715] px-2.5 py-1.5">
+                <div>
+                  <span className="font-semibold text-emerald-300">{a.id}</span>
+                  <span className="ml-2 text-[11px] text-gray-400">{a.role}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(a.id)}
+                  className="rounded border border-rose-500/40 px-2 py-0.5 text-[10px] text-rose-300 hover:bg-rose-500/15"
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ---------- Main App ---------- */
 function App() {
+  const [authUser, setAuthUser] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem("cm_auth_user");
+      return raw ? JSON.parse(raw) : null;
+    } catch { return null; }
+  });
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("overview");
   const [nodes, setNodes] = useState([]);
@@ -1244,6 +1714,31 @@ function App() {
     URL.revokeObjectURL(url);
   };
 
+
+
+  const handleSignOut = () => {
+    sessionStorage.removeItem("cm_auth_user");
+    addSecurityLog("FW-3 Access Gate", "ALLOW", `Signed out user ${authUser?.id || ""}`);
+    setAuthUser(null);
+  };
+
+  if (!authUser) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <LoginGate
+          onLogin={(user, failDetail) => {
+            if (user) {
+              setAuthUser(user);
+              addSecurityLog("FW-3 Access Gate", "ALLOW", `Authenticated ${user.id} (${user.role})`);
+            } else if (failDetail) {
+              addSecurityLog("FW-3 Access Gate", "BLOCK", failDetail);
+            }
+          }}
+        />
+      </MotionConfig>
+    );
+  }
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen bg-[#120f0e] text-gray-100">
@@ -1287,6 +1782,12 @@ function App() {
             >
               Export PDF Report
             </button>
+            <div className="inline-flex items-center gap-2 rounded-lg border border-[#3d312a] bg-[#1c1715] px-2.5 py-1.5 text-xs">
+              <span className="font-semibold text-orange-300">{authUser.id}</span>
+              <button type="button" onClick={handleSignOut} className="rounded border border-[#3d312a] px-2 py-0.5 text-[11px] text-gray-300 hover:border-orange-500 hover:text-white">
+                Sign Out
+              </button>
+            </div>
           </div>
         </header>
 
@@ -2141,6 +2642,8 @@ function App() {
                         </div>
                       </div>
                     </div>
+
+                    <OperatorAccountManager onLog={addSecurityLog} />
                   </div>
                 )}
               </motion.div>
@@ -2228,4 +2731,5 @@ function App() {
 }
 
 ReactDOM.createRoot(document.getElementById("root")).render(<App />);
-
+
+

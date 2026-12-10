@@ -1,0 +1,284 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Clove Mercuro BHMS - Godavari Arch Bridge (Br. No. 248)
+  AWS IoT Core (MQTT) -> Lambda -> DynamoDB -> API Gateway (HTTPS + CORS)
+
+Parameters:
+  AllowedOrigin:
+    Type: String
+    Default: "https://ajay7919.github.io"
+    Description: CORS origin allowed to call the Mercuro API (e.g. https://ajay7919.github.io)
+
+Resources:
+  # 1. DynamoDB Tables
+  NodesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-nodes"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: node_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: node_id
+          KeyType: HASH
+
+  TelemetryTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-telemetry"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: node_id
+          AttributeType: S
+        - AttributeName: timestamp
+          AttributeType: S
+      KeySchema:
+        - AttributeName: node_id
+          KeyType: HASH
+        - AttributeName: timestamp
+          KeyType: RANGE
+
+  AlarmsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-alarms"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: alarm_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: alarm_id
+          KeyType: HASH
+
+  # 2. IAM Role for Lambdas
+  MercuroLambdaRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: DynamoAccess
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:Scan
+                  - dynamodb:Query
+                Resource:
+                  - !GetAtt NodesTable.Arn
+                  - !GetAtt TelemetryTable.Arn
+                  - !GetAtt AlarmsTable.Arn
+
+  # 3. Ingestion Lambda (triggered by AWS IoT Core MQTT Rule)
+  IngestFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-ingest"
+      Runtime: python3.12
+      Handler: index.handler
+      Role: !GetAtt MercuroLambdaRole.Arn
+      Timeout: 15
+      Environment:
+        Variables:
+          NODES_TABLE: !Ref NodesTable
+          TELEMETRY_TABLE: !Ref TelemetryTable
+          ALARMS_TABLE: !Ref AlarmsTable
+      Code:
+        ZipFile: |
+          import json, os, uuid
+          from datetime import datetime, timezone
+          from decimal import Decimal
+          import boto3
+
+          ddb = boto3.resource("dynamodb")
+          BOUNDS = {
+              "pga_max_axis": (0, 2000),
+              "frequency_hz": (0.1, 1000),
+              "displacement_mm": (-100, 100),
+              "tilt_deg": (-90, 90),
+              "load_kn": (0, 150),
+              "wind_speed_ms": (0, 60),
+              "temperature_c": (-40, 80),
+          }
+
+          def to_ddb(obj):
+              return json.loads(json.dumps(obj), parse_float=Decimal)
+
+          def handler(event, context):
+              node_id = str(event.get("node_id", "")).strip()
+              if not node_id:
+                  return {"status": "rejected", "reason": "missing node_id"}
+              ts = str(event.get("timestamp") or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"))
+              for k, (lo, hi) in BOUNDS.items():
+                  if k in event and event[k] not in ("", None):
+                      val = float(event[k])
+                      if val < lo or val > hi:
+                          return {"status": "quarantined", "reason": f"{k}={val} out of bounds"}
+
+              item = {**event, "node_id": node_id, "timestamp": ts}
+              ddb.Table(os.environ["TELEMETRY_TABLE"]).put_item(Item=to_ddb(item))
+
+              # Auto-threshold alarm example (PGA > 250 mg or Load > 105 kN)
+              pga = event.get("pga_max_axis")
+              if isinstance(pga, (int, float)) and pga > 250:
+                  ddb.Table(os.environ["ALARMS_TABLE"]).put_item(Item=to_ddb({
+                      "alarm_id": f"ALM-{uuid.uuid4().hex[:6].upper()}",
+                      "timestamp": ts,
+                      "node_id": node_id,
+                      "span": event.get("span", 0),
+                      "severity": "HIGH" if pga > 300 else "MEDIUM",
+                      "rule_triggered": "PGA Dynamic Peak > 250 mg",
+                      "metric_value": pga,
+                      "threshold": 250,
+                      "status": "Open",
+                  }))
+              return {"status": "ok", "node_id": node_id, "timestamp": ts}
+
+  # 4. AWS IoT Core Rule -> IngestFunction
+  MercuroMqttIngestRule:
+    Type: AWS::IoT::TopicRule
+    Properties:
+      RuleName: clove_mercuro_bhms_mqtt_ingest
+      TopicRulePayload:
+        Sql: "SELECT * FROM 'godavari/bridge248/+/telemetry'"
+        RuleDisabled: false
+        Actions:
+          - Lambda:
+              FunctionArn: !GetAtt IngestFunction.Arn
+
+  IoTInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref IngestFunction
+      Action: lambda:InvokeFunction
+      Principal: iot.amazonaws.com
+      SourceArn: !GetAtt MercuroMqttIngestRule.Arn
+
+  # 5. API Reader Lambda (GET /telemetry, /nodes, /alarms)
+  ApiFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-api"
+      Runtime: python3.12
+      Handler: index.handler
+      Role: !GetAtt MercuroLambdaRole.Arn
+      Timeout: 15
+      Environment:
+        Variables:
+          NODES_TABLE: !Ref NodesTable
+          TELEMETRY_TABLE: !Ref TelemetryTable
+          ALARMS_TABLE: !Ref AlarmsTable
+          ALLOWED_ORIGIN: !Ref AllowedOrigin
+      Code:
+        ZipFile: |
+          import json, os
+          from decimal import Decimal
+          import boto3
+
+          ddb = boto3.resource("dynamodb")
+
+          class DecimalEncoder(json.JSONEncoder):
+              def default(self, o):
+                  return float(o) if isinstance(o, Decimal) else super().default(o)
+
+          def handler(event, context):
+              path = event.get("rawPath", "/telemetry")
+              table_map = {
+                  "/nodes": os.environ["NODES_TABLE"],
+                  "/alarms": os.environ["ALARMS_TABLE"],
+                  "/telemetry": os.environ["TELEMETRY_TABLE"],
+              }
+              table_name = table_map.get(path, os.environ["TELEMETRY_TABLE"])
+              resp = ddb.Table(table_name).scan(Limit=1000)
+              return {
+                  "statusCode": 200,
+                  "headers": {
+                      "Content-Type": "application/json",
+                      "Access-Control-Allow-Origin": os.environ.get("ALLOWED_ORIGIN", "*"),
+                      "Access-Control-Allow-Methods": "GET,OPTIONS",
+                      "Access-Control-Allow-Headers": "Content-Type",
+                  },
+                  "body": json.dumps({"data": resp.get("Items", [])}, cls=DecimalEncoder),
+              }
+
+  # 6. HTTP API Gateway v2
+  HttpApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub "${AWS::StackName}-http-api"
+      ProtocolType: HTTP
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref AllowedOrigin
+          - "http://localhost:8765"
+        AllowMethods:
+          - GET
+          - OPTIONS
+        AllowHeaders:
+          - Content-Type
+
+  ApiIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref HttpApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt ApiFunction.Arn
+      PayloadFormatVersion: "2.0"
+
+  TelemetryRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: "GET /telemetry"
+      Target: !Sub "integrations/${ApiIntegration}"
+
+  NodesRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: "GET /nodes"
+      Target: !Sub "integrations/${ApiIntegration}"
+
+  AlarmsRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: "GET /alarms"
+      Target: !Sub "integrations/${ApiIntegration}"
+
+  ApiStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref HttpApi
+      StageName: "$default"
+      AutoDeploy: true
+
+  ApiInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ApiFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*/*"
+
+Outputs:
+  TelemetryApiUrl:
+    Description: Paste this HTTPS URL into Clove Mercuro "Fetch Cloud API"
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/telemetry"
+  NodesApiUrl:
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/nodes"
+  AlarmsApiUrl:
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/alarms"
+  MqttTopic:
+    Value: "godavari/bridge248/+/telemetry"
